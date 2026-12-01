@@ -102,6 +102,21 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     const shownOff = await page.locator('.notes i.on').count(), after = await st();
     check("showing what's possible fills every empty cell, turns off again, and is not an undo step; the checkbox is on the main screen", onMain && shownOn > 100 && shownOff === 1 && mid.undo.length === before.undo.length && after.undo.length === before.undo.length && after.notes.join() === before.notes.join());
   }
+  { // a new game starts from the defaults; an old game keeps its own switches
+    const idBefore = await page.evaluate(() => window.__sudoku.state().id);
+    await page.click('#notesBtn'); await page.check('#autoToggle');
+    await page.click('#menuBtn'); await page.check('#checkToggle');
+    await page.click('.level[data-level="easy"]'); await page.waitForFunction(id => window.__sudoku.state().id !== id, idBefore);
+    const fresh = await st();
+    const freshOk = fresh.noteMode === false && fresh.auto === false && !(await page.isChecked('#autoToggle')) && (await page.getAttribute('#notesBtn', 'aria-pressed')) === 'false';
+    await page.click('#menuBtn'); const checkOff = !(await page.isChecked('#checkToggle'));
+    check('a new game starts with Notes off, Possible off and Mark wrong digits off', freshOk && checkOff);
+    await page.evaluate(id => document.querySelector('.gameOpen[data-id="' + id + '"]').click(), idBefore);
+    await page.waitForFunction(id => window.__sudoku.state().id === id, idBefore);
+    const old = await st();
+    check('going back to the earlier game brings back its own Notes and Possible switches', old.noteMode === true && old.auto === true && await page.isChecked('#autoToggle'));
+    await page.click('#notesBtn'); await page.uncheck('#autoToggle');
+  }
   { // the reviewer's data-loss cases
     await page.evaluate(() => { const s = window.__sudoku.state(); window.__keepId = s.id; });
     const n0 = await page.evaluate(() => window.__sudoku.games().filter(g => !g.done).length);

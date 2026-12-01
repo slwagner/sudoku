@@ -240,7 +240,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <div class="sheetActions">
       <button class="plain small" id="clearBtn" type="button">Clear this puzzle</button>
     </div>
-    <p class="quiet" id="ver">Version 2026-11-27 05:17 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-01 07:33 UTC</p>
   </div>
 </div>
 
@@ -996,7 +996,7 @@ const K_GAME = 'sudoku.game.v1', K_GAMES = 'sudoku.games.v1', K_CUR = 'sudoku.cu
 let S = null;      // the game on screen; always one of `games`
 let games = [];    // every game kept on this device, finished or not
 let paused = false, busy = false, genToken = 0;
-const settings = Object.assign({ check: false, auto: false }, store.get(K_SET, {}));
+const settings = Object.assign({ check: false }, store.get(K_SET, {}));
 const best = store.get(K_BEST, {});
 const pace = store.get(K_STATS, {});
 const $ = id => document.getElementById(id);
@@ -1014,6 +1014,7 @@ function normalize(g) {
   g.hinted = Array.isArray(g.hinted) ? g.hinted : []; g.redo = Array.isArray(g.redo) ? g.redo : [];
   g.excl = Array.isArray(g.excl) && g.excl.length === 81 ? g.excl : new Array(81).fill(0);
   g.known = Array.isArray(g.known) ? g.known : []; g.timed = Array.isArray(g.timed) ? g.timed : [];
+  if (typeof g.auto !== 'boolean') g.auto = !!settings.auto;   /* games saved before this was per game take the old device-wide switch */
   g.hints = g.hints | 0; g.sel = -1; g.focus = 0; g.nudge = null; g.lastPlace = null;
   return g;
 }
@@ -1036,9 +1037,10 @@ function newGame(level, made) {
   leaveCurrent();
   S = normalize({
     level, puzzle: g.puzzle, solution: g.solution, values: g.puzzle.slice(), notes: new Array(81).fill(0),
-    undo: [], elapsed: 0, hints: 0, done: false, noteMode: S ? !!S.noteMode : false, lastHints: 0
+    undo: [], elapsed: 0, hints: 0, done: false, noteMode: false, auto: false, lastHints: 0
   });
   games.push(S); prune();
+  if (settings.check) { settings.check = false; store.set(K_SET, settings); }
   paused = false;
   save(); render();
 }
@@ -1068,7 +1070,7 @@ const snap = i => ({ i, v: S.values[i], n: S.notes[i], x: S.excl[i] });
 /* Every change the player makes goes on the undo list; a new change clears the redo list. */
 function remember(changes) { S.undo.push(changes); if (S.undo.length > 1000) S.undo.shift(); S.redo = []; }
 /* What is written small in a cell: the player's own notes, or everything still possible when that setting is on. */
-const smallDigits = (i, cand) => S.values[i] ? 0 : settings.auto ? (cand[i] & ~S.excl[i]) : S.notes[i];
+const smallDigits = (i, cand) => S.values[i] ? 0 : S.auto ? (cand[i] & ~S.excl[i]) : S.notes[i];
 const fmt = s => { const h = s / 3600 | 0, m = (s % 3600) / 60 | 0, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 
 /* ---------- pace: how long each kind of step takes this player (kept on this device only) ---------- */
@@ -1128,7 +1130,7 @@ function candidatesNow() {
   const cand = SV.initCandidates(S.values);
   /* The player's notes count only when they are a real narrowing: at least two digits, all still possible, the true one among them. */
   for (let i = 0; i < 81; i++) {
-    const n = settings.auto ? (S.excl[i] ? cand[i] & ~S.excl[i] : 0) : S.notes[i];
+    const n = S.auto ? (S.excl[i] ? cand[i] & ~S.excl[i] : 0) : S.notes[i];
     if (!S.values[i] && n && !(n & ~cand[i]) && bits(n) >= 2 && (n >> S.solution[i] & 1)) cand[i] = n;
   }
   for (const k of S.known) if ((k % 10) !== S.solution[k / 10 | 0]) cand[k / 10 | 0] &= ~(1 << (k % 10));
@@ -1195,7 +1197,7 @@ function enter(d) {
   S.focus = 0; S.nudge = null;
   if (S.noteMode) {
     if (S.values[i]) return;
-    if (settings.auto) {
+    if (S.auto) {
       if (!(SV.initCandidates(S.values)[i] >> d & 1)) return;
       remember([snap(i)]); S.excl[i] ^= 1 << d;
     } else { remember([snap(i)]); S.notes[i] ^= 1 << d; }
@@ -1214,12 +1216,12 @@ function enter(d) {
 function erase() {
   if (S.done || paused || busy) return;
   const i = S.sel;
-  const small = settings.auto ? S.excl[i] : S.notes[i];
+  const small = S.auto ? S.excl[i] : S.notes[i];
   if (i < 0 || !editable(i) || (!S.values[i] && !small)) return;
   remember([snap(i)]);
   S.nudge = null;
   if (S.values[i]) S.values[i] = 0;
-  else if (settings.auto) S.excl[i] = 0; else S.notes[i] = 0;
+  else if (S.auto) S.excl[i] = 0; else S.notes[i] = 0;
   afterMove();
 }
 function step(from, to) {
@@ -1273,7 +1275,7 @@ function build() {
 function render() {
   const sel = S.sel, hi = (sel >= 0 ? S.values[sel] : 0) || S.focus || 0;
   const peers = sel >= 0 ? new Set(PEERS[sel]) : null;
-  const counts = new Array(10).fill(0), cand = settings.auto ? SV.initCandidates(S.values) : null;
+  const counts = new Array(10).fill(0), cand = S.auto ? SV.initCandidates(S.values) : null;
   const nv = nudgeView(), nUnit = new Set(nv ? nv.unit : []), nPat = new Set(nv ? nv.pattern : []), nTar = new Set(nv ? nv.target : []);
   for (let i = 0; i < 81; i++) {
     const v = S.values[i], given = S.puzzle[i] > 0, el = cellEls[i];
@@ -1304,7 +1306,7 @@ function render() {
   padEl.classList.toggle('noting', S.noteMode);
   $('notesBtn').setAttribute('aria-pressed', S.noteMode ? 'true' : 'false');
   $('notesBtn').textContent = S.noteMode ? 'Notes on' : 'Notes';
-  $('autoToggle').checked = !!settings.auto;
+  $('autoToggle').checked = !!S.auto;
   $('undoBtn').disabled = !S.undo.length || S.done;
   $('redoBtn').disabled = !S.redo.length || S.done;
   $('levelName').textContent = LEVELS[S.level].name;
@@ -1406,7 +1408,7 @@ function start() {
   $('closeBtn').addEventListener('click', closeSheet);
   $('scrim').addEventListener('click', e => { if (e.target === $('scrim')) closeSheet(); });
   $('clearBtn').addEventListener('click', e => { if (!hasEntries()) return; if (!confirmTap(e.currentTarget, 'Tap again to clear every digit and note', true)) return; clearPuzzle(); closeSheet(); });
-  $('autoToggle').addEventListener('change', e => { settings.auto = e.target.checked; store.set(K_SET, settings); render(); });
+  $('autoToggle').addEventListener('change', e => { S.auto = e.target.checked; save(); render(); });
   $('games').addEventListener('click', e => {
     const del = e.target.closest('.gameDel'), go = e.target.closest('.gameOpen');
     if (del) { if (confirmTap(del, 'Sure?', true)) { deleteGame(del.dataset.id); drawSheet(); } }
