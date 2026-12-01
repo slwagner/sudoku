@@ -102,6 +102,21 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     const shownOff = await page.locator('.notes i.on').count(), after = await st();
     check("showing what's possible fills every empty cell, turns off again, and is not an undo step; the checkbox is on the main screen", onMain && shownOn > 100 && shownOff === 1 && mid.undo.length === before.undo.length && after.undo.length === before.undo.length && after.notes.join() === before.notes.join());
   }
+  { // tidy notes: a setting, on by default
+    const s0 = await st(), free = empties.filter(i => !s0.values[i] && !s0.notes[i]);
+    const c1 = free[0], d1 = s0.solution[c1], mate = free.find(i => i !== c1 && (i / 9 | 0) === (c1 / 9 | 0)) || free.find(i => i !== c1 && i % 9 === c1 % 9);
+    await page.click('#menuBtn'); const onByDefault = await page.isChecked('#tidyToggle'); await page.uncheck('#tidyToggle'); await page.click('#closeBtn');
+    await page.click('#notesBtn'); await cell(mate).click(); await key(d1).click(); await page.click('#notesBtn');
+    await cell(c1).click(); await key(d1).click();
+    const off = await st();
+    check('with tidy switched off, placing a digit leaves my notes alone', onByDefault && off.values[c1] === d1 && (off.notes[mate] >> d1 & 1) === 1);
+    await page.click('#undoBtn');
+    await page.click('#menuBtn'); await page.check('#tidyToggle'); await page.click('#closeBtn');
+    await cell(c1).click(); await cell(c1).click(); await key(d1).click();
+    const on = await st();
+    check('with tidy switched on, the same move clears that note', on.values[c1] === d1 && on.notes[mate] === 0);
+    await page.click('#undoBtn'); await page.click('#undoBtn');
+  }
   { // a new game starts from the defaults; an old game keeps its own switches
     const idBefore = await page.evaluate(() => window.__sudoku.state().id);
     await page.click('#notesBtn'); await page.check('#autoToggle');

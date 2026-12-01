@@ -226,6 +226,10 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <h2>Your games</h2>
     <div id="games" class="games"></div>
     <div class="row">
+      <label for="tidyToggle">Tidy my notes when I place a digit</label>
+      <input type="checkbox" id="tidyToggle">
+    </div>
+    <div class="row">
       <label for="checkToggle">Mark wrong digits in red</label>
       <input type="checkbox" id="checkToggle">
     </div>
@@ -240,7 +244,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <div class="sheetActions">
       <button class="plain small" id="clearBtn" type="button">Clear this puzzle</button>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-01 07:33 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-01 08:04 UTC</p>
   </div>
 </div>
 
@@ -996,7 +1000,7 @@ const K_GAME = 'sudoku.game.v1', K_GAMES = 'sudoku.games.v1', K_CUR = 'sudoku.cu
 let S = null;      // the game on screen; always one of `games`
 let games = [];    // every game kept on this device, finished or not
 let paused = false, busy = false, genToken = 0;
-const settings = Object.assign({ check: false }, store.get(K_SET, {}));
+const settings = Object.assign({ check: false, tidy: true }, store.get(K_SET, {}));
 const best = store.get(K_BEST, {});
 const pace = store.get(K_STATS, {});
 const $ = id => document.getElementById(id);
@@ -1207,7 +1211,8 @@ function enter(d) {
     else {
       if (d === S.solution[i]) recordPace(i, d);
       S.values[i] = d; S.notes[i] = 0;
-      for (const p of PEERS[i]) if (S.notes[p] & (1 << d)) { changes.push(snap(p)); S.notes[p] &= ~(1 << d); }
+      /* Tidy: take this digit out of the player's notes in the same row, column and box. A setting, on by default. */
+      if (settings.tidy) for (const p of PEERS[i]) if (S.notes[p] & (1 << d)) { changes.push(snap(p)); S.notes[p] &= ~(1 << d); }
     }
     remember(changes);
   }
@@ -1330,7 +1335,7 @@ function drawSheet() {
     b.className = 'level';
     b.innerHTML = '<b>' + L.name + '</b><span>' + L.note + (best[k] ? ' · best ' + fmt(best[k]) : '') + '</span>';
   }
-  $('checkToggle').checked = !!settings.check;
+  $('checkToggle').checked = !!settings.check; $('tidyToggle').checked = !!settings.tidy;
   const when = ts => { const d = new Date(ts), n = new Date(); return d.toDateString() === n.toDateString() ? 'today' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
   const open = games.filter(g => !g.done).sort((a, b) => (b === S) - (a === S) || b.updated - a.updated);
   const done = games.filter(g => g.done).sort((a, b) => b.updated - a.updated);
@@ -1414,6 +1419,7 @@ function start() {
     if (del) { if (confirmTap(del, 'Sure?', true)) { deleteGame(del.dataset.id); drawSheet(); } }
     else if (go) { openGame(go.dataset.id); closeSheet(); }
   });
+  $('tidyToggle').addEventListener('change', e => { settings.tidy = e.target.checked; store.set(K_SET, settings); });
   $('checkToggle').addEventListener('change', e => { settings.check = e.target.checked; store.set(K_SET, settings); render(); });
   $('levels').addEventListener('click', e => {
     const b = e.target.closest('.level');
