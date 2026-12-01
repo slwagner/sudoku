@@ -116,7 +116,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   await tap('#closeMenu');
 
   // 6. another puzzle can be started and the first is kept
-  await tap('#menuBtn'); await page.locator('.pz').nth(1).click(); s = await st(); const firstId = p0.id, kept = s.store.games[firstId].letters;
+  await tap('#menuBtn');
+  const menuText = await page.locator('#menu .sheet').innerText();
+  check('the menu has no numbered list of puzzles: one button per size for a new one', await page.locator('#newRow .new').count() === 2 && !/No\. \d/.test(menuText) && await page.locator('#menu .pz').count() === 1, (await page.locator('#newRow').innerText()).replace(/\n/g, ' '));
+  await page.locator('#newRow .new[data-n="9"]').click(); s = await st(); const firstId = p0.id, kept = s.store.games[firstId].letters;
   check('opening another puzzle keeps the first as it was', s.index === 1 && /[A-Z]/.test(kept));
   // solve puzzle 2 by typing every across word
   const p1 = pz[1];
@@ -126,14 +129,16 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   s = await st();
   check('a full grid with a wrong letter is not called solved, and says how many are wrong', !s.game.done && /1 square is wrong/.test(await page.textContent('#note')));
   const c0 = cellsOf(p1, 0)[0]; await page.evaluate(i => window.__crossword.select(i, 'A'), c0); await key(p1.entries[0].a[0]); s = await st();
-  check('the last right letter shows Solved with the time', s.game.done && await page.locator('#result').isVisible() && /No\. 2 in \d+:\d\d/.test(await page.textContent('#resultLine')));
+  check('the last right letter shows Solved with the time', s.game.done && await page.locator('#result').isVisible() && /9×9 in \d+:\d\d/.test(await page.textContent('#resultLine')));
   await page.evaluate(() => window.__crossword.type('Q')); check('a solved puzzle cannot be typed over', (await st()).game.letters === s.game.letters);
-  await page.waitForTimeout(1000); await tap('#nextPz'); s = await st();
+  await tap('#nextRow .new[data-n="11"]'); const tooSoon = (await st()).index;
+  await page.waitForTimeout(1000); await tap('#nextRow .new[data-n="11"]'); s = await st();
+  check('after solving, a new puzzle of either size is one tap away, and the new one is that size', tooSoon === 1 && pz[s.index].n === 11 && !/[A-Z]/.test(s.game.letters));
   check('Next puzzle opens one that is not solved yet', s.index !== 1 && !s.game.done);
   await tap('#menuBtn');
-  const tiles = await page.locator('.pz small').allTextContents();
-  check('the list shows which puzzles are solved and which are part done', /Solved/.test(tiles[1]) && /% filled/.test(tiles[0]) && /New/.test(tiles[tiles.length - 1]));
-  await page.locator('.pz').first().click(); s = await st();
+  const startedRows = await page.locator('#startedList .pz').allInnerTexts();
+  check('the menu lists what is started, and counts what is solved', startedRows.some(r => /% filled/.test(r)) && /^1 of \d+ solved/.test(await page.textContent('#tally')) && /Solved \(1\)/.test(await page.textContent('#solvedHead')));
+  await page.locator('#startedList .pz[data-index="0"]').click(); s = await st();
   check('going back to the first puzzle brings its letters back', s.index === 0 && s.game.letters === kept);
 
   // 6b. found by the independent review
@@ -159,7 +164,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('crossword.v1')); s.games[window.__crossword.puzzles[9].id] = 'junk'; s.games[window.__crossword.puzzles[10].id] = { letters: 7 }; localStorage.setItem('test.set', JSON.stringify(s)); });
     await ctx.addInitScript(() => { try { const v = localStorage.getItem('test.set'); if (v) { localStorage.removeItem('test.set'); localStorage.setItem('crossword.v1', v); } } catch (e) {} });
     await page.reload(); await page.waitForSelector('.cell'); await tap('#menuBtn');
-    check('a damaged saved game for another puzzle does not stop the menu opening', await page.locator('.pz').count() === pz.length); await tap('#closeMenu');
+    check('a damaged saved game for another puzzle does not stop the menu opening', await page.locator('#newRow .new').count() === 2 && await page.locator('#newRow .new').first().isVisible()); await tap('#closeMenu');
     for (const [w, h] of [[375, 553], [390, 664], [430, 740], [390, 797]]) for (const idx of [0, 2]) {
       await page.setViewportSize({ width: w, height: h }); await page.evaluate(i => window.__crossword.open(i), idx);
       const f = await page.evaluate(() => ({ b: document.querySelector('#pad').getBoundingClientRect().bottom, t: document.querySelector('#board').getBoundingClientRect().top, w: document.querySelector('#board').getBoundingClientRect().width, sw: document.documentElement.scrollWidth, n: parseFloat(getComputedStyle(document.querySelector('.cell i')).fontSize) }));
@@ -187,7 +192,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   await new Promise(r => server.close(r)); server.closeAllConnections && server.closeAllConnections();
   await ctx.setOffline(true);
   let offlineOk = false;
-  try { await page.reload(); await page.waitForSelector('.cell', { timeout: 5000 }); const o = await st(); offlineOk = o.game.letters === live.game.letters; await tap('#menuBtn'); await page.locator('.pz').nth(5).click(); offlineOk = offlineOk && (await st()).index === 5; } catch (e) { offlineOk = false; }
+  try { await page.reload(); await page.waitForSelector('.cell', { timeout: 5000 }); const o = await st(); offlineOk = o.game.letters === live.game.letters; await tap('#menuBtn'); await page.locator('#newRow .new[data-n="11"]').click(); const o2 = await st(); offlineOk = offlineOk && o2.index !== o.index && pz[o2.index].n === 11; } catch (e) { offlineOk = false; }
   check('with no connection the game opens where it was and another puzzle can be started', offlineOk);
 
   await browser.close();
