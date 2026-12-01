@@ -83,12 +83,16 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   check('finishing a word moves on to the next clue', a0.every((i, k) => s.game.letters[i] === firstA.a[k]) && !a0.includes(s.sel));
   await tap('#nextBtn'); const afterNext = await st(); await tap('#prevBtn'); const afterPrev = await st();
   check('the arrows beside the clue move between clues', afterNext.sel !== s.sel && afterPrev.sel === s.sel);
+  const listShut = !(await page.locator('#listD button').first().isVisible());
+  await tap('#clueBox summary'); const listOpen = await page.locator('#listD button').first().isVisible();
+  check('the full clue list starts folded away and opens with a tap', listShut && listOpen);
   const listBtn = page.locator('#listD button').nth(2); await listBtn.click(); s = await st();
   check('tapping a clue in the list goes to that word', s.dir === 'D' && p0.entries[p0.at[s.sel].D].c === (await listBtn.locator('span').textContent()));
 
   // 4. closing and reopening keeps everything
   await page.waitForTimeout(2200); const before = await st();
   await page.reload(); await page.waitForSelector('.cell'); s = await st();
+  check('the clue list stays open after closing and reopening, because it was left open', await page.locator('#listD button').first().isVisible());
   check('after closing and reopening, letters, position and time are still there', s.game.letters === before.game.letters && s.sel === before.sel && s.dir === before.dir && s.game.sec >= before.game.sec && s.game.sec >= 2, `${s.game.sec}s on the clock`);
 
   // 5. help is in the menu only; wiping or revealing everything needs a second, slower tap

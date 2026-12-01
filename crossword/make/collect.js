@@ -1,6 +1,6 @@
 // Adds the filler's output to puzzles/grids.json: node make/collect.js new.jsonl ...
 // Grids already in puzzles/grids.json stay where they are, so puzzle numbers on a phone never change; new ones go on the end.
-// A new grid is left out if it uses a word in make/skip.txt, has two words from the same root, or shares a word of five letters or more with a grid already kept.
+// A new grid is left out if it uses a word in make/skip.txt, has two words from the same root, or shares a word of six letters or more with a grid already kept.
 const fs = require('fs'), path = require('path'), { clash } = require('./roots.js');
 const file = path.join(__dirname, '..', 'puzzles', 'grids.json');
 const skip = new Set(fs.readFileSync(path.join(__dirname, 'skip.txt'), 'utf8').split(/\s+/).filter(Boolean));
@@ -10,7 +10,7 @@ for (const g of out) wordsOf(g).forEach(w => seen.add(w));
 const before = out.length;
 for (const f of process.argv.slice(2)) for (const line of fs.readFileSync(f, 'utf8').trim().split('\n')) {
   if (!line) continue; const g = JSON.parse(line), words = wordsOf(g);
-  if (have.has(g.rows.join('')) || words.some(w => skip.has(w) || (w.length >= 5 && seen.has(w))) || clash(words)) continue;
+  if (have.has(g.rows.join('')) || words.some(w => skip.has(w) || (w.length >= 6 && seen.has(w))) || clash(words)) continue;
   words.forEach(w => seen.add(w)); have.add(g.rows.join(''));
   // the id is fixed by the letters, so saved progress stays with its puzzle
   out.push({ n: g.n, rows: g.rows, id: require('crypto').createHash('sha1').update(g.rows.join('')).digest('hex').slice(0, 8) });

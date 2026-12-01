@@ -137,7 +137,11 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .primary { border: 0; background: var(--on); color: var(--on-ink); border-radius: 12px; min-height: 46px; padding: 0 20px; font-weight: 700; }
 .plain { border: 0; background: none; color: var(--pen); font-weight: 600; min-height: 44px; padding: 0 6px; }
 
-.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.clueBox summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; cursor: pointer; list-style: none; }
+.clueBox summary::-webkit-details-marker { display: none; }
+.clueBox summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); margin-left: 3px; }
+.clueBox[open] summary::before { transform: rotate(45deg); margin-top: -4px; }
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 4px; }
 .lists h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .lists ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lists button {
@@ -159,7 +163,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .sheet h3 { margin: 4px 0 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .help { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .helpBox summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 600; cursor: pointer; }
-.app.paused .lists { visibility: hidden; }
+.app.paused .clueBox { visibility: hidden; }
 .tool {
   border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 46px;
   font-weight: 600; font-size: 14px; padding: 4px 6px; line-height: 1.2;
@@ -204,10 +208,13 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <p id="resultLine"></p>
     <button class="primary" id="nextPz" type="button">Next puzzle</button>
   </div>
-  <div class="lists">
-    <div><h3>Across</h3><ol id="listA"></ol></div>
-    <div><h3>Down</h3><ol id="listD"></ol></div>
-  </div>
+  <details class="clueBox" id="clueBox">
+    <summary>All clues</summary>
+    <div class="lists">
+      <div><h3>Across</h3><ol id="listA"></ol></div>
+      <div><h3>Down</h3><ol id="listD"></ol></div>
+    </div>
+  </details>
 </div>
 
 <div class="scrim" id="menu" hidden>
@@ -228,7 +235,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <h3>Puzzles</h3>
     <div class="puzzles" id="pzList"></div>
     <p class="small">Every puzzle is kept on this device as you leave it. Nothing is loaded from the internet.</p>
-    <p class="small" id="version">Version 2026-12-01 08:18 UTC</p>
+    <p class="small" id="version">Version 2026-12-01 09:10 UTC</p>
   </div>
 </div>
 
@@ -263,12 +270,12 @@ function prepare(p, index) {
 const puzzles = PUZZLES.map(prepare);
 
 // ---------- saved state ----------
-let store = { v: 1, current: null, games: {} }, saveFailed = false, readFailed = false, rawAtLoad = null;
+let store = { v: 1, current: null, games: {}, clues: false }, saveFailed = false, readFailed = false, rawAtLoad = null;
 const keepAside = raw => { try { localStorage.setItem(KEY + '.damaged.' + Date.now(), raw); } catch (e) {} };
 function parse(raw) {
   const s = JSON.parse(raw);
   if (!s || typeof s !== 'object' || !s.games || typeof s.games !== 'object' || Array.isArray(s.games)) throw new Error('shape');
-  return { v: 1, current: typeof s.current === 'string' ? s.current : null, games: s.games };
+  return { v: 1, current: typeof s.current === 'string' ? s.current : null, games: s.games, clues: s.clues === true };
 }
 function load() {
   let raw = null;
@@ -519,6 +526,9 @@ function start() {
   $('prevBtn').addEventListener('click', () => stepEntry(-1));
   $('nextBtn').addEventListener('click', () => stepEntry(1));
   document.querySelector('.lists').addEventListener('click', ev => { const bt = ev.target.closest('button'); if (!bt) return; gotoEntry(+bt.dataset.k); window.scrollTo({ top: 0 }); });
+  // the full clue list folds away; how it was left is remembered
+  $('clueBox').open = store.clues === true;
+  $('clueBox').addEventListener('toggle', () => { if (store.clues !== $('clueBox').open) { store.clues = $('clueBox').open; save(); } });
   $('menuBtn').addEventListener('click', openMenu);
   $('closeMenu').addEventListener('click', closeMenu);
   $('menu').addEventListener('click', ev => {
@@ -560,6 +570,6 @@ function start() {
 }
 window.__crossword = { puzzles, state: () => ({ id: pz.id, index: pz.index, sel, dir, paused, note, game: g, store }), open, type, erase, select };
 start();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { if (navigator.onLine && r.active) r.active.postMessage('fill'); }).catch(() => {});
 })();
 </script>

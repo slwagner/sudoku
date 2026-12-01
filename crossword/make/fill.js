@@ -99,8 +99,8 @@ function fill(g, n, usedGlobal) {
   
   return { n, rows: Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => letters[r * n + c] || '#').join('')), words, rare };
 }
-// a word of five letters or more appears in one puzzle only; a four-letter one in at most two, a three-letter one in at most four
-const count = new Map(), usedGlobal = { has: w => (count.get(w) || 0) >= (w.length >= 5 ? 1 : w.length === 4 ? 2 : 4), add: w => count.set(w, (count.get(w) || 0) + 1) };
+// how many puzzles a word may appear in: six letters or more, one; five, two; four, four; three, eight
+const count = new Map(), usedGlobal = { has: w => (count.get(w) || 0) >= (w.length >= 6 ? 1 : w.length === 5 ? 2 : w.length === 4 ? 4 : 8), add: w => count.set(w, (count.get(w) || 0) + 1) };
 if (process.argv[6]) for (const line of require('fs').readFileSync(process.argv[6], 'utf8').trim().split('\n')) JSON.parse(line).words.forEach(w => usedGlobal.add(w));
 const out = [];
 for (const n of [9, 11]) { let made = 0, attempts = 0;
