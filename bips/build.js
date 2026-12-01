@@ -15,8 +15,8 @@ const html = `<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bips">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#a9b6cc" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#070d1e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#d9d0bf" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e2636" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -38,7 +38,7 @@ ${src.slice(cut)}</body>
   fs.writeFileSync(path.join(out, 'index.html'), html);
   fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify({
     name: 'Bips', short_name: 'Bips', start_url: './', scope: './', display: 'standalone',
-    background_color: '#a9b6cc', theme_color: '#a9b6cc',
+    background_color: '#d9d0bf', theme_color: '#d9d0bf',
     icons: [{ src: 'icon-180.png', sizes: '180x180', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }]
   }, null, 2));
   const version = require('crypto').createHash('sha1').update(html).digest('hex').slice(0, 8);

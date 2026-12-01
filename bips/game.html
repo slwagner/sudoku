@@ -2,20 +2,20 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root {
-  --bg: #a9b6cc;
-  --fg: #15254a;
-  --muted: #2f3b58;
-  --surface: #ffffff;
-  --line: #62718f;
+  --bg: #d9d0bf;
+  --fg: #2b2a26;
+  --muted: #55514a;
+  --surface: #fbf8f1;
+  --line: #8a8170;
   --tile: #ffffff;
-  --tile-edge: #8493ae;
-  --pip: #15254a;
-  --tile-shadow: rgba(21, 37, 74, 0.26);
+  --tile-edge: #a39a88;
+  --pip: #2b2a26;
+  --tile-shadow: rgba(60, 50, 30, 0.25);
   --accent: #2c58c4;
   --accent-fg: #ffffff;
   --alert: #c22537;
   --alert-fg: #ffffff;
-  --none: #dfe4ec;
+  --none: #e9e4d8;
   --cell-line: rgba(21, 37, 74, 0.14);
   --r1: #c5dbf6; --r1s: #23579f;
   --r2: #cbe6cc; --r2s: #286a3f;
@@ -25,31 +25,30 @@
   --r6: #f3cfe1; --r6s: #942c69;
   --badge-fg: #ffffff;
   --quiet-bg: #ffffff;
-  --quiet-fg: #2f3b58;
-  --scrim: rgba(15, 25, 50, 0.42);
+  --quiet-fg: #55514a;
+  --scrim: rgba(40, 34, 22, 0.42);
   --target: #2c58c4;
-  --edge: #c3cddd;
+  --edge: #c9bfab;
   --clear: rgba(0, 0, 0, 0);
-  --frame: #f6f8fc;
-  --frame-edge: #15254a;
-  --none-edge: #7f8ca6;
+  --frame: #6f6553;
+  --none-edge: #8a8170;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #070d1e;
+    --bg: #1e2636;
     --fg: #e7ecf7;
-    --muted: #9eabc6;
-    --surface: #18264b;
-    --line: #3c4d7a;
+    --muted: #a9b4cc;
+    --surface: #2a3550;
+    --line: #5b6a8f;
     --tile: #f4edde;
     --tile-edge: #b9ab8b;
     --pip: #14203d;
-    --tile-shadow: rgba(0, 0, 0, 0.55);
+    --tile-shadow: rgba(0, 0, 0, 0.45);
     --accent: #93b4ff;
     --accent-fg: #0d1730;
     --alert: #ff7f8b;
     --alert-fg: #2b0810;
-    --none: #2b3960;
+    --none: #3a4664;
     --cell-line: rgba(231, 236, 247, 0.16);
     --r1: #27497d; --r1s: #b4cff7;
     --r2: #26593c; --r2s: #aee0bb;
@@ -58,33 +57,32 @@
     --r5: #1d5b5f; --r5s: #a6e0dc;
     --r6: #6c2f56; --r6s: #f3b9da;
     --badge-fg: #0d1730;
-    --quiet-bg: #18264b;
+    --quiet-bg: #2a3550;
     --quiet-fg: #b9c4dc;
     --scrim: rgba(3, 7, 18, 0.6);
     --target: #93b4ff;
-    --edge: #33436d;
+    --edge: #44527a;
     --clear: rgba(0, 0, 0, 0);
-    --frame: #101b3a;
-    --frame-edge: #8fa3d6;
-    --none-edge: #6f80ab;
+    --frame: #5d6fa3;
+    --none-edge: #7f8fb8;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #070d1e;
+  --bg: #1e2636;
   --fg: #e7ecf7;
-  --muted: #9eabc6;
-  --surface: #18264b;
-  --line: #3c4d7a;
+  --muted: #a9b4cc;
+  --surface: #2a3550;
+  --line: #5b6a8f;
   --tile: #f4edde;
   --tile-edge: #b9ab8b;
   --pip: #14203d;
-  --tile-shadow: rgba(0, 0, 0, 0.55);
+  --tile-shadow: rgba(0, 0, 0, 0.45);
   --accent: #93b4ff;
   --accent-fg: #0d1730;
   --alert: #ff7f8b;
   --alert-fg: #2b0810;
-  --none: #2b3960;
+  --none: #3a4664;
   --cell-line: rgba(231, 236, 247, 0.16);
   --r1: #27497d; --r1s: #b4cff7;
   --r2: #26593c; --r2s: #aee0bb;
@@ -93,15 +91,14 @@
   --r5: #1d5b5f; --r5s: #a6e0dc;
   --r6: #6c2f56; --r6s: #f3b9da;
   --badge-fg: #0d1730;
-  --quiet-bg: #18264b;
+  --quiet-bg: #2a3550;
   --quiet-fg: #b9c4dc;
   --scrim: rgba(3, 7, 18, 0.6);
   --target: #93b4ff;
-  --edge: #33436d;
+  --edge: #44527a;
   --clear: rgba(0, 0, 0, 0);
-  --frame: #101b3a;
-  --frame-edge: #8fa3d6;
-  --none-edge: #6f80ab;
+  --frame: #5d6fa3;
+  --none-edge: #7f8fb8;
   color-scheme: dark;
 }
 
@@ -176,9 +173,7 @@ button.primary { background: var(--accent); color: var(--accent-fg); border-colo
 
 .play { flex: 1 1 auto; min-height: 0; position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .board, .tray { position: absolute; }
-.base, .base-edge { position: absolute; pointer-events: none; }
-.base { background: var(--frame); }
-.base-edge { background: var(--frame-edge); }
+.base { position: absolute; pointer-events: none; background: var(--frame); }
 .cell { position: absolute; background: var(--none); border: 0 solid var(--cell-line); --rs: var(--none-edge); }
 .cell.t1 { background: var(--r1); --rs: var(--r1s); } .cell.t2 { background: var(--r2); --rs: var(--r2s); } .cell.t3 { background: var(--r3); --rs: var(--r3s); }
 .cell.t4 { background: var(--r4); --rs: var(--r4s); } .cell.t5 { background: var(--r5); --rs: var(--r5s); } .cell.t6 { background: var(--r6); --rs: var(--r6s); }
@@ -1176,7 +1171,7 @@ button.primary { background: var(--accent); color: var(--accent-fg); border-colo
   function layout() {
     var W = play.clientWidth, H = play.clientHeight, p = S.puzzle;
     if (!p || W < 80 || H < 120) return;
-    var n = p.dominoes.length, g = 6, top = 5, mid = 5, best = null, pad = 7;
+    var n = p.dominoes.length, g = 6, top = 5, mid = 5, best = null, pad = 6;
     for (var rws = 1; rws <= 4 && rws <= n; rws++) {
       var k = Math.ceil(n / rws);
       var fit = Math.min(72, Math.floor((W - (k - 1) * g) / k));
@@ -1211,8 +1206,8 @@ button.primary { background: var(--accent); color: var(--accent-fg); border-colo
     badgeEls.forEach(function (el) { if (el) el.remove(); });
     baseEls.forEach(function (el) { el.remove(); });
     cellEls = []; badgeEls = []; baseEls = [];
-    /* the frame: every section of the board sits on its own bordered base, so the puzzle's outline is plain to see */
-    [['base-edge', pad], ['base', pad - 2]].forEach(function (layer) {
+    /* the frame: every section of the board sits on its own solid base, so the puzzle's outline is plain to see */
+    [['base', pad]].forEach(function (layer) {
       p.cells.forEach(function (rc) {
         var el = document.createElement('div'), o = layer[1];
         var out = [[-1, 0], [0, 1], [1, 0], [0, -1]].map(function (dd) { return cellAt(rc[0] + dd[0], rc[1] + dd[1]) < 0; });

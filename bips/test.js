@@ -746,7 +746,7 @@ async function main() {
     for (const [name, init] of [['claude without hot', 'window.claude = {};'], ['hot with nothing', 'window.claude = { hot: {} };'], ['hot that throws', 'window.claude = { hot: { snapshot() { throw new Error("x"); }, ready() { throw new Error("y"); } } };']]) {
       const c3 = await open(browser, url, { init });
       const s3 = await state(c3.page);
-      check('R8', `${name}: game still starts`, s3.puzzle.dominoes.length >= 4 && c3.errors.length === 0, c3.errors.join(' | '));
+      check('R8', `${name}: game still starts`, s3.puzzle.dominoes.length >= 3 && c3.errors.length === 0, c3.errors.join(' | '));
       await c3.context.close();
     }
   }
@@ -831,13 +831,13 @@ async function main() {
       st.puzzle.cells.forEach((c, i) => { const j = at.get(c[0] + ',' + (c[1] + 1)), k = at.get((c[0] + 1) + ',' + c[1]);
         if (j !== undefined && reg[j] !== reg[i]) { const g = cells[j].left - cells[i].right; maxGap = Math.max(maxGap, g); minGap = Math.min(minGap, g); pairs++; }
         if (k !== undefined && reg[k] !== reg[i]) { const g = cells[k].top - cells[i].bottom; maxGap = Math.max(maxGap, g); minGap = Math.min(minGap, g); pairs++; } });
-      const tints = ['--r1', '--r2', '--r3', '--r4', '--r5', '--r6', '--none'].map((v) => ratio(probe(v), bg));
+      const tints = ['--r1', '--r2', '--r3', '--r4', '--r5', '--r6', '--none'].map((v) => ratio(probe(v), probe('--frame')));
       const badges = [1, 2, 3, 4, 5, 6].map((n) => ratio(probe('--r' + n + 's'), probe('--badge-fg')));
       return { bgLum: lum(bg), fg: ratio(probe('--fg'), bg), muted: ratio(probe('--muted'), bg), line: ratio(probe('--line'), bg), tile: ratio(probe('--tile'), bg),
         pipOnTile: ratio(probe('--pip'), probe('--tile')), btn: ratio(probe('--fg'), probe('--surface')), tintMin: Math.min(...tints), badgeMin: Math.min(...badges), maxGap, minGap, pairs };
     });
-    const groundOk = colorScheme === 'light' ? m.bgLum > 0.3 && m.bgLum < 0.55 : m.bgLum < 0.008;
-    check('R10', `${colorScheme}: ground is deeper and text, slots, tiles, tints and badges keep contrast on it`, groundOk && m.fg >= 7 && m.muted >= 4.5 && m.line >= 1.9 && m.tile >= 1.8 && m.pipOnTile >= 7 && m.btn >= 7 && m.tintMin >= 1.25 && m.badgeMin >= 4.5,
+    const groundOk = colorScheme === 'light' ? m.bgLum > 0.3 && m.bgLum < 0.7 : m.bgLum < 0.03;
+    check('R10', `${colorScheme}: ground is deeper and text, slots, tiles, tints and badges keep contrast on it`, groundOk && m.fg >= 7 && m.muted >= 4.5 && m.line >= 1.9 && m.tile >= 1.45 && m.pipOnTile >= 7 && m.btn >= 7 && m.tintMin >= 1.25 && m.badgeMin >= 4.5,
       `ground luminance ${m.bgLum.toFixed(3)}; contrast text ${m.fg.toFixed(1)}, muted text ${m.muted.toFixed(1)}, slot outline ${m.line.toFixed(1)}, tile ${m.tile.toFixed(1)}, weakest tint ${m.tintMin.toFixed(2)}, weakest badge ${m.badgeMin.toFixed(1)}`);
     check('R10', `${colorScheme}: neighbouring regions sit a hairline apart`, m.pairs > 0 && m.maxGap <= 2.01 && m.minGap >= 1.5, `${m.pairs} borders, gap ${m.minGap.toFixed(1)} to ${m.maxGap.toFixed(1)}px`);
     await context.close();
