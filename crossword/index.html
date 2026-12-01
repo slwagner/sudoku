@@ -184,23 +184,31 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 }
 .tool.arm { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
 .tool:disabled { color: var(--muted); opacity: .55; cursor: default; }
-.puzzles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.sheetHead { position: sticky; top: -14px; margin: -14px 0 0; padding: 14px 0 6px; background: var(--bg); z-index: 1; }
+.rowsList { display: flex; flex-direction: column; gap: 8px; }
 .pz {
-  border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 64px; padding: 8px 10px;
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; text-align: left;
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 52px; padding: 8px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; width: 100%;
 }
-.pz b { font-size: 17px; }
-.pz small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pz b { font-size: 16px; }
+.pz small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pz.cur { border-color: var(--pen); box-shadow: inset 0 0 0 1px var(--pen); }
-.pz.done { background: var(--good-bg); border-color: transparent; }
 .pz.done small { color: var(--good); font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.new {
+  border: 0; background: var(--on); color: var(--on-ink); border-radius: 12px; min-height: 64px; padding: 10px 14px;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; font-weight: 700; font-size: 17px;
+}
+.new small { font-weight: 500; font-size: 13px; opacity: .75; }
+.new:disabled { background: var(--key); color: var(--muted); border: 1px solid var(--key-edge); cursor: default; }
+.result .two { width: 100%; }
 .small { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.4; }
 @media (prefers-reduced-motion: no-preference) { .key, .cell { transition: background-color .08s; } }
 </style>
 
 <div class="app" id="app">
   <div class="top">
-    <button class="chip" id="menuBtn" type="button">Puzzles<small id="pzLabel"></small></button>
+    <button class="chip" id="menuBtn" type="button">Menu<small id="pzLabel"></small></button>
     <button class="chip timer" id="timerBtn" type="button" aria-label="Pause"></button>
   </div>
   <div class="boardWrap">
@@ -220,7 +228,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
   <div class="result" id="result" role="status" hidden>
     <h2>Solved</h2>
     <p id="resultLine"></p>
-    <button class="primary" id="nextPz" type="button">Next puzzle</button>
+    <div class="two" id="nextRow"></div>
   </div>
   <details class="clueBox" id="clueBox">
     <summary>All clues</summary>
@@ -234,6 +242,15 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 <div class="scrim" id="menu" hidden>
   <div class="sheet" role="dialog" aria-label="Puzzles and help">
     <div class="sheetHead"><h2>Crossword</h2><button class="plain" id="closeMenu" type="button">Close</button></div>
+    <h3 id="startedHead">Started</h3>
+    <div class="rowsList" id="startedList"></div>
+    <h3>New puzzle</h3>
+    <div class="two" id="newRow"></div>
+    <p class="small" id="tally"></p>
+    <details class="helpBox" id="solvedBox">
+    <summary id="solvedHead">Solved</summary>
+    <div class="rowsList" id="solvedList"></div>
+    </details>
     <details class="helpBox" id="helpBox">
     <summary>Help with this puzzle</summary>
     <div class="help">
@@ -246,10 +263,8 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     </div>
     <div class="help"><button class="tool" data-act="clear" data-confirm="Clear it all?" type="button">Clear this puzzle</button></div>
     </details>
-    <h3>Puzzles</h3>
-    <div class="puzzles" id="pzList"></div>
     <p class="small">Every puzzle is kept on this device as you leave it. Nothing is loaded from the internet.</p>
-    <p class="small" id="version">Version 2026-12-01 09:18 UTC</p>
+    <p class="small" id="version">Version 2026-12-01 10:05 UTC</p>
   </div>
 </div>
 
@@ -464,31 +479,51 @@ function render() {
   }
   $('board').classList.toggle('paused', paused); $('app').classList.toggle('paused', paused); $('cover').hidden = !paused;
   $('clueNum').textContent = `${e.num} ${e.dir === 'A' ? 'Across' : 'Down'}`; $('clueLine').textContent = paused ? '' : e.clue;
-  $('pzLabel').textContent = `No. ${pz.index + 1}`;
+  $('pzLabel').textContent = `${pz.n}×${pz.n}`;
   $('timerBtn').textContent = fmt(g.sec); $('timerBtn').setAttribute('aria-label', g.done ? 'Time taken ' + fmt(g.sec) : (paused ? 'Resume' : 'Pause') + ', time ' + fmt(g.sec));
   $('pad').hidden = g.done; $('result').hidden = !g.done; $('clueBar').hidden = g.done;
   if (g.done) {
     const helped = g.shown.length;
-    $('resultLine').textContent = `No. ${pz.index + 1} in ${fmt(g.sec)}` + (helped ? `, with ${helped} ${helped === 1 ? 'square' : 'squares'} revealed` : '');
-    const next = puzzles.find(p => !isSolved(p));
-    $('nextPz').hidden = !next; if (next) $('nextPz').dataset.index = next.index;
+    $('resultLine').textContent = `${pz.n}×${pz.n} in ${fmt(g.sec)}` + (helped ? `, with ${helped} ${helped === 1 ? 'square' : 'squares'} revealed` : '');
+    newButtons($('nextRow'));
   }
   const cur = pz.at[sel][dir];
   for (const bt of document.querySelectorAll('.lists button')) { const k = +bt.dataset.k;
     bt.className = (k === cur && !g.done ? 'cur' : '') + (firstEmpty(pz.entries[k]) === null ? ' full' : ''); }
   showNote();
 }
-function renderMenu() {
-  const list = $('pzList'); list.textContent = '';
-  for (const p of puzzles) {
-    const s = sound(store.games[p.id], p) ? store.games[p.id] : null, n = s ? s.letters.split('').filter(ch => ch !== '.' && ch !== '#').length : 0;
-    const solved = !!s && n === p.open && p.cells.every((ch, i) => s.letters[i] === ch);
-    const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.index = p.index;
-    bt.className = 'pz' + (p === pz ? ' cur' : '') + (solved ? ' done' : '');
-    const status = solved ? 'Solved ' + fmt(Number.isFinite(s.sec) ? s.sec : 0) : n ? Math.round(100 * n / p.open) + '% filled' : 'New';
-    bt.innerHTML = `<b>${p.index + 1}</b><small>${p.n}×${p.n} · ${status}</small>`;
-    list.appendChild(bt);
+// how a saved puzzle stands: letters in, and whether they are all right
+function standing(p) {
+  const s = sound(store.games[p.id], p) ? store.games[p.id] : null, n = s ? s.letters.split('').filter(ch => ch !== '.' && ch !== '#').length : 0;
+  return { n, sec: s && Number.isFinite(s.sec) ? s.sec : 0, solved: !!s && n === p.open && p.cells.every((ch, i) => s.letters[i] === ch) };
+}
+// one button per grid size: the next puzzle of that size nobody has touched yet. Puzzles are never picked by number.
+function newButtons(box) {
+  box.textContent = '';
+  for (const n of [9, 11]) {
+    const fresh = puzzles.filter(p => p.n === n && p !== pz && standing(p).n === 0);
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'new'; bt.dataset.n = n;
+    bt.disabled = !fresh.length; if (fresh.length) bt.dataset.index = fresh[0].index;
+    bt.innerHTML = `New ${n}×${n}<small>${fresh.length ? fresh.length + ' left' : 'None left'}</small>`;
+    box.appendChild(bt);
   }
+}
+function renderMenu() {
+  const started = $('startedList'), solvedList = $('solvedList'); started.textContent = ''; solvedList.textContent = '';
+  let solved = 0;
+  for (const p of [pz, ...puzzles.filter(q => q !== pz)]) {
+    const st = standing(p);
+    if (!st.n && p !== pz) continue;
+    const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.index = p.index;
+    bt.className = 'pz' + (p === pz ? ' cur' : '') + (st.solved ? ' done' : '');
+    const status = st.solved ? 'Solved in ' + fmt(st.sec) : (st.n ? Math.round(100 * st.n / p.open) + '% filled' : 'Not started') + ' · ' + fmt(st.sec);
+    bt.innerHTML = `<span><b>${p.n}×${p.n}</b>${p === pz ? ' <small>on screen now</small>' : ''}</span><small>${status}</small>`;
+    if (st.solved) { solved++; solvedList.appendChild(bt); } else started.appendChild(bt);
+  }
+  $('startedHead').hidden = !started.children.length;
+  newButtons($('newRow'));
+  $('tally').textContent = `${solved} of ${puzzles.length} solved`;
+  $('solvedBox').hidden = !solved; $('solvedBox').open = false; $('solvedHead').textContent = `Solved (${solved})`;
   for (const bt of document.querySelectorAll('.tool')) { disarm(bt); bt.disabled = g.done && bt.dataset.act !== 'clear'; }
 }
 const isSolved = p => { const s = store.games[p.id]; return sound(s, p) && p.cells.every((ch, i) => s.letters[i] === ch); };
@@ -548,12 +583,12 @@ function start() {
   $('menu').addEventListener('click', ev => {
     if (ev.target === $('menu')) return closeMenu();
     const tool = ev.target.closest('.tool'); if (tool && !tool.disabled) return runTool(tool);
-    const p = ev.target.closest('.pz'); if (p) open(+p.dataset.index);
+    const p = ev.target.closest('.pz, .new'); if (p && !p.disabled) open(+p.dataset.index);
   });
   $('timerBtn').addEventListener('click', () => { if (!g.done) { paused = !paused; render(); } });
   $('resumeBtn').addEventListener('click', () => { paused = false; render(); });
   // the button appears where the keys were, so a tap meant for a key right after the last letter is ignored
-  $('nextPz').addEventListener('click', () => { if (Date.now() - solvedAt > 900) open(+$('nextPz').dataset.index); });
+  $('nextRow').addEventListener('click', ev => { const b = ev.target.closest('.new'); if (b && !b.disabled && Date.now() - solvedAt > 900) open(+b.dataset.index); });
   // another open copy of the game saved something: take its other puzzles, keep the one being played here
   window.addEventListener('storage', ev => { if (ev.key !== KEY || !ev.newValue) return;
     try { const other = parse(ev.newValue); for (const id in other.games) if (!pz || id !== pz.id) store.games[id] = other.games[id]; if (menuOpen) renderMenu(); } catch (e) {} });
