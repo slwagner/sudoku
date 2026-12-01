@@ -1,0 +1,520 @@
+<title>Offline Crossword</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one narrow column sized for a thumb: status row, the grid, the current clue, a letter keyboard, then the full clue list. No outside files of any kind. */
+:root {
+  --bg: #edf0f5;
+  --board: #ffffff;
+  --ink: #17202e;
+  --muted: #667085;
+  --line: #b4bdcd;
+  --line-strong: #263247;
+  --block: #263247;
+  --pen: #1f55d0;
+  --sel: #9dbafa;
+  --word: #d9e2f2;
+  --bad: #cc2f2f;
+  --bad-bg: #fbdcdc;
+  --key: #ffffff;
+  --key-edge: #cfd6e2;
+  --on: #17202e;
+  --on-ink: #ffffff;
+  --scrim: rgba(18, 24, 36, .45);
+  --good: #0b7f6a;
+  --good-bg: #d6f1ea;
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141b; --board: #171d27; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
+    --line-strong: #7c889e; --block: #05070a; --pen: #8fb0ff; --sel: #2f4b8f; --word: #283449;
+    --bad: #ff8080; --bad-bg: #4b2229; --key: #1b222e; --key-edge: #2e3849; --on: #e8ecf3;
+    --on-ink: #10141b; --scrim: rgba(0, 0, 0, .6); --good: #56d3b8; --good-bg: #16372f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141b; --board: #171d27; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
+  --line-strong: #7c889e; --block: #05070a; --pen: #8fb0ff; --sel: #2f4b8f; --word: #283449;
+  --bad: #ff8080; --bad-bg: #4b2229; --key: #1b222e; --key-edge: #2e3849; --on: #e8ecf3;
+  --on-ink: #10141b; --scrim: rgba(0, 0, 0, .6); --good: #56d3b8; --good-bg: #16372f; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px;
+  padding-block: 10px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.app { max-width: 500px; margin-inline: auto; display: flex; flex-direction: column; gap: 10px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.chip {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 999px;
+  padding: 9px 14px; font-weight: 600; min-height: 44px;
+}
+.chip small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.timer { font-variant-numeric: tabular-nums; min-width: 92px; text-align: center; }
+
+.boardWrap { position: relative; width: min(100%, max(240px, calc(100vh - 362px))); align-self: center; }
+.board {
+  container-type: inline-size; display: grid; aspect-ratio: 1;
+  background: var(--line-strong); border: 2px solid var(--line-strong); border-radius: 6px; overflow: hidden; gap: 1px;
+}
+.cell {
+  border: 0; border-radius: 0; background: var(--board); padding: 0; margin: 0; min-width: 0; min-height: 0;
+  display: grid; place-items: center; position: relative;
+  font-weight: 600; line-height: 1; color: var(--pen); text-transform: uppercase;
+}
+.board.n9 .cell { font-size: 22px; font-size: 6.6cqw; }
+.board.n11 .cell { font-size: 18px; font-size: 5.4cqw; }
+.cell b { font-weight: 600; padding-top: 18%; }
+.cell i {
+  position: absolute; top: 4%; left: 7%; font-style: normal; font-weight: 500; color: var(--muted);
+  font-size: 9px; font-size: 2.5cqw; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.board.n11 .cell i { font-size: 8px; font-size: 2.2cqw; }
+.cell.block { background: var(--block); }
+.cell.word { background: var(--word); }
+.cell.sel { background: var(--sel); }
+.cell.sel i, .cell.word i { color: var(--ink); }
+.cell.bad { color: var(--bad); }
+.cell.bad::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px));
+  opacity: .55;
+}
+.cell.shown { color: var(--ink); }
+.cell.shown::before {
+  content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 2.4cqw 2.4cqw 0;
+  border-color: transparent var(--good) transparent transparent;
+}
+.cell:focus-visible { outline-offset: -3px; z-index: 1; }
+.board.paused .cell > * { visibility: hidden; }
+
+.cover {
+  position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 12px;
+  background: var(--board); border: 2px solid var(--line-strong); border-radius: 6px; text-align: center; padding: 16px;
+}
+.cover p { margin: 0; color: var(--muted); }
+
+.clue { display: grid; grid-template-columns: 44px 1fr 44px; align-items: stretch; background: var(--word); border-radius: 12px; min-height: 60px; }
+.clue button { border: 0; background: none; padding: 0; }
+.clue .step { display: grid; place-items: center; color: var(--ink); }
+.clue .step svg { width: 12px; height: 18px; }
+.clueText { text-align: left; padding: 8px 2px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.clueText small { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.clueText span { font-size: 15px; line-height: 1.25; font-weight: 500; }
+
+.pad { display: flex; flex-direction: column; gap: 6px; }
+.padRow { display: flex; gap: 4px; justify-content: center; }
+.key {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 8px; height: 46px; padding: 0;
+  flex: 1 1 0; min-width: 0; max-width: 44px; font-size: 19px; font-weight: 600; line-height: 1; color: var(--ink);
+  display: grid; place-items: center;
+}
+.key:active { background: var(--sel); }
+.key.wide { flex: 1.6 1 0; max-width: 70px; }
+.key svg { width: 24px; height: 18px; }
+
+.result { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 14px 12px; background: var(--good-bg); border-radius: 12px; }
+.result h2 { margin: 0; font-size: 22px; color: var(--good); }
+.result p { margin: 0; }
+.note { margin: 0; text-align: center; color: var(--muted); font-size: 14px; min-height: 20px; }
+.note.warn { color: var(--bad); }
+.primary { border: 0; background: var(--on); color: var(--on-ink); border-radius: 12px; min-height: 46px; padding: 0 20px; font-weight: 700; }
+.plain { border: 0; background: none; color: var(--pen); font-weight: 600; min-height: 44px; padding: 0 6px; }
+
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.lists h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lists ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lists button {
+  display: grid; grid-template-columns: 22px 1fr; gap: 6px; width: 100%; text-align: left; border: 0; background: none;
+  padding: 7px 6px; border-radius: 8px; font-size: 14px; line-height: 1.3; min-height: 36px;
+}
+.lists button b { font-variant-numeric: tabular-nums; text-align: right; }
+.lists button.cur { background: var(--word); }
+.lists button.full { color: var(--muted); }
+
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; align-items: end; z-index: 20; }
+.sheet {
+  background: var(--bg); border-radius: 18px 18px 0 0; max-height: 92%; overflow-y: auto; box-sizing: border-box;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  width: 100%; max-width: 532px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px;
+}
+.sheetHead { display: flex; justify-content: space-between; align-items: center; }
+.sheet h2 { margin: 0; font-size: 20px; }
+.sheet h3 { margin: 4px 0 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.help { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tool {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 46px;
+  font-weight: 600; font-size: 14px; padding: 4px 6px; line-height: 1.2;
+}
+.tool.arm { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.tool:disabled { color: var(--muted); opacity: .55; cursor: default; }
+.puzzles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.pz {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 64px; padding: 8px 10px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; text-align: left;
+}
+.pz b { font-size: 17px; }
+.pz small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pz.cur { border-color: var(--pen); box-shadow: inset 0 0 0 1px var(--pen); }
+.pz.done { background: var(--good-bg); border-color: transparent; }
+.pz.done small { color: var(--good); font-weight: 600; }
+.small { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.4; }
+@media (prefers-reduced-motion: no-preference) { .key, .cell { transition: background-color .08s; } }
+</style>
+
+<div class="app">
+  <div class="top">
+    <button class="chip" id="menuBtn" type="button">Puzzles<small id="pzLabel"></small></button>
+    <button class="chip timer" id="timerBtn" type="button" aria-label="Pause"></button>
+  </div>
+  <div class="boardWrap">
+    <div class="board" id="board" role="grid" aria-label="Crossword grid"></div>
+    <div class="cover" id="cover" hidden>
+      <p>Paused</p>
+      <button class="primary" id="resumeBtn" type="button">Resume</button>
+    </div>
+  </div>
+  <div class="clue" id="clueBar">
+    <button class="step" id="prevBtn" type="button" aria-label="Previous clue"><svg viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 3 9l6 7"/></svg></button>
+    <button class="clueText" id="clueText" type="button" aria-label="Switch between across and down"><small id="clueNum"></small><span id="clueLine"></span></button>
+    <button class="step" id="nextBtn" type="button" aria-label="Next clue"><svg viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m3 2 6 7-6 7"/></svg></button>
+  </div>
+  <p class="note" id="note" aria-live="polite"></p>
+  <div class="pad" id="pad"></div>
+  <div class="result" id="result" hidden>
+    <h2>Solved</h2>
+    <p id="resultLine"></p>
+    <button class="primary" id="nextPz" type="button">Next puzzle</button>
+  </div>
+  <div class="lists">
+    <div><h3>Across</h3><ol id="listA"></ol></div>
+    <div><h3>Down</h3><ol id="listD"></ol></div>
+  </div>
+</div>
+
+<div class="scrim" id="menu" hidden>
+  <div class="sheet" role="dialog" aria-label="Puzzles and help">
+    <div class="sheetHead"><h2>Crossword</h2><button class="plain" id="closeMenu" type="button">Close</button></div>
+    <h3>Help with this puzzle</h3>
+    <div class="help">
+      <button class="tool" data-act="checkCell" type="button">Check square</button>
+      <button class="tool" data-act="checkWord" type="button">Check word</button>
+      <button class="tool" data-act="checkAll" type="button">Check puzzle</button>
+      <button class="tool" data-act="showCell" type="button">Reveal square</button>
+      <button class="tool" data-act="showWord" type="button">Reveal word</button>
+      <button class="tool" data-act="showAll" data-confirm="Reveal it all?" type="button">Reveal puzzle</button>
+    </div>
+    <div class="help"><button class="tool" data-act="clear" data-confirm="Clear it all?" type="button">Clear this puzzle</button></div>
+    <h3>Puzzles</h3>
+    <div class="puzzles" id="pzList"></div>
+    <p class="small">Every puzzle is kept on this device as you leave it. Nothing is loaded from the internet.</p>
+    <p class="small" id="version">Version __BUILD__</p>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const PUZZLES = /*PUZZLES*/[];
+const KEY = 'crossword.v1';
+const $ = id => document.getElementById(id);
+const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+// ---------- puzzles: numbering and entries are worked out from the grid rows ----------
+function prepare(p, index) {
+  const n = p.n, cells = p.rows.join('').split(''), entries = [], at = cells.map(() => ({}));
+  const blk = (r, c) => r < 0 || c < 0 || r >= n || c >= n || p.rows[r][c] === '#';
+  let num = 0; const nums = cells.map(() => 0);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (blk(r, c)) continue;
+    const sa = blk(r, c - 1) && !blk(r, c + 1), sd = blk(r - 1, c) && !blk(r + 1, c);
+    if (sa || sd) nums[r * n + c] = ++num;
+    for (const [dir, start, dr, dc] of [['A', sa, 0, 1], ['D', sd, 1, 0]]) {
+      if (!start) continue;
+      const list = []; for (let R = r, C = c; !blk(R, C); R += dr, C += dc) list.push(R * n + C);
+      const answer = list.map(i => cells[i]).join('');
+      entries.push({ dir, num, cells: list, answer, clue: p.clues[answer] || '' });
+    }
+  }
+  entries.sort((a, b) => a.dir === b.dir ? a.num - b.num : a.dir === 'A' ? -1 : 1);
+  entries.forEach((e, k) => e.cells.forEach(i => at[i][e.dir] = k));
+  return { id: p.id, index, n, cells, nums, entries, at, open: cells.filter(ch => ch !== '#').length };
+}
+const puzzles = PUZZLES.map(prepare);
+
+// ---------- saved state ----------
+let store = { v: 1, current: null, games: {} }, saveFailed = false;
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { saveFailed = true; }
+  if (!raw) return;
+  try {
+    const s = JSON.parse(raw);
+    if (s && typeof s === 'object' && s.games && typeof s.games === 'object') store = { v: 1, current: s.current || null, games: s.games };
+    else throw new Error('shape');
+  } catch (e) {
+    // keep a copy of a damaged save before anything is written over it
+    try { localStorage.setItem(KEY + '.damaged.' + Date.now(), raw); } catch (e2) {}
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); saveFailed = false; }
+  catch (e) { saveFailed = true; }
+  showNote();
+}
+function gameFor(pz) {
+  let g = store.games[pz.id];
+  const blank = pz.cells.map(ch => ch === '#' ? '#' : '.').join('');
+  if (!g || typeof g.letters !== 'string' || g.letters.length !== blank.length) g = store.games[pz.id] = { letters: blank, bad: [], shown: [], sec: 0, done: false, pos: null, dir: 'A' };
+  g.bad = Array.isArray(g.bad) ? g.bad : []; g.shown = Array.isArray(g.shown) ? g.shown : [];
+  return g;
+}
+
+// ---------- current play ----------
+let pz = null, g = null, sel = 0, dir = 'A', paused = false, note = '', menuOpen = false;
+const entry = () => pz.entries[pz.at[sel][dir]];
+const letter = i => g.letters[i] === '.' ? '' : g.letters[i];
+function setLetter(i, ch) { g.letters = g.letters.slice(0, i) + (ch || '.') + g.letters.slice(i + 1); g.bad = g.bad.filter(x => x !== i); }
+const filled = () => g.letters.split('').filter(ch => ch !== '.' && ch !== '#').length;
+const wrong = () => pz.cells.reduce((k, ch, i) => k + (ch !== '#' && letter(i) && letter(i) !== ch ? 1 : 0), 0);
+
+function open(index, keepMenu) {
+  pz = puzzles[index]; g = gameFor(pz); store.current = pz.id;
+  dir = g.dir === 'D' ? 'D' : 'A';
+  sel = Number.isInteger(g.pos) && pz.cells[g.pos] && pz.cells[g.pos] !== '#' ? g.pos : firstEmpty(pz.entries[0]) ?? pz.entries[0].cells[0];
+  if (pz.at[sel][dir] === undefined) dir = dir === 'A' ? 'D' : 'A';
+  paused = false; note = '';
+  buildBoard(); buildLists(); save(); render();
+  if (!keepMenu) closeMenu();
+  window.scrollTo(0, 0);
+}
+function firstEmpty(e) { const i = e.cells.find(c => !letter(c)); return i === undefined ? null : i; }
+
+function select(i, d) {
+  if (pz.cells[i] === '#') return;
+  if (d) dir = d; else if (i === sel) dir = dir === 'A' ? 'D' : 'A';
+  sel = i;
+  if (pz.at[sel][dir] === undefined) dir = dir === 'A' ? 'D' : 'A';
+  g.pos = sel; g.dir = dir; note = ''; save(); render();
+}
+function gotoEntry(k, preferEmpty = true) {
+  const e = pz.entries[k]; dir = e.dir;
+  sel = (preferEmpty ? firstEmpty(e) : null) ?? e.cells[0];
+  g.pos = sel; g.dir = dir; note = ''; save(); render();
+}
+function stepEntry(by) {
+  const total = pz.entries.length; let k = pz.at[sel][dir];
+  // skip entries that are already full, unless everything is
+  for (let t = 0; t < total; t++) { k = (k + by + total) % total; if (firstEmpty(pz.entries[k]) !== null) break; }
+  if (firstEmpty(pz.entries[k]) === null) k = (pz.at[sel][dir] + by + total) % total;
+  gotoEntry(k);
+}
+function type(ch) {
+  if (g.done || paused) return;
+  if (g.shown.includes(sel)) { advance(); return; }
+  setLetter(sel, ch); advance(); afterChange();
+}
+function advance() {
+  const e = entry(), p = e.cells.indexOf(sel);
+  const later = e.cells.slice(p + 1).find(c => !letter(c));
+  if (later !== undefined) sel = later;
+  else {
+    const earlier = e.cells.find(c => !letter(c));
+    if (earlier !== undefined) sel = earlier;
+    else if (filled() < pz.open) { // this word is full: on to the next one with a gap
+      const total = pz.entries.length; let k = pz.at[sel][dir];
+      for (let t = 0; t < total; t++) { k = (k + 1) % total; if (firstEmpty(pz.entries[k]) !== null) break; }
+      dir = pz.entries[k].dir; sel = firstEmpty(pz.entries[k]);
+    } else if (p < e.cells.length - 1) sel = e.cells[p + 1];
+  }
+}
+function erase() {
+  if (g.done || paused) return;
+  const e = entry(), p = e.cells.indexOf(sel);
+  if (letter(sel) && !g.shown.includes(sel)) setLetter(sel, '');
+  else if (p > 0) { sel = e.cells[p - 1]; if (!g.shown.includes(sel)) setLetter(sel, ''); }
+  afterChange();
+}
+function afterChange() {
+  g.pos = sel; g.dir = dir; note = '';
+  if (filled() === pz.open) {
+    const w = wrong();
+    if (!w) { g.done = true; g.bad = []; }
+    else note = w === 1 ? 'The grid is full, but 1 square is wrong.' : `The grid is full, but ${w} squares are wrong.`;
+  }
+  save(); render();
+}
+function move(dr, dc) {
+  const want = dc ? 'A' : 'D';
+  if (dir !== want && pz.at[sel][want] !== undefined) { dir = want; g.dir = dir; save(); render(); return; }
+  let r = Math.floor(sel / pz.n) + dr, c = sel % pz.n + dc;
+  while (r >= 0 && c >= 0 && r < pz.n && c < pz.n && pz.cells[r * pz.n + c] === '#') { r += dr; c += dc; }
+  if (r >= 0 && c >= 0 && r < pz.n && c < pz.n) select(r * pz.n + c, pz.at[r * pz.n + c][want] !== undefined ? want : undefined);
+}
+
+// ---------- help (all of it lives in the menu) ----------
+const acts = {
+  checkCell: () => check([sel]), checkWord: () => check(entry().cells), checkAll: () => check(pz.cells.map((_, i) => i)),
+  showCell: () => show([sel]), showWord: () => show(entry().cells), showAll: () => show(pz.cells.map((_, i) => i)),
+  clear: () => { g.letters = pz.cells.map(ch => ch === '#' ? '#' : '.').join(''); g.bad = []; g.shown = []; g.done = false; note = 'Cleared.'; }
+};
+function check(list) {
+  let bad = 0, seen = 0;
+  for (const i of list) { if (pz.cells[i] === '#' || !letter(i)) continue; seen++;
+    if (letter(i) !== pz.cells[i]) { bad++; if (!g.bad.includes(i)) g.bad.push(i); } }
+  note = !seen ? 'Nothing filled in there yet.' : !bad ? (seen === 1 ? 'That square is right.' : 'No mistakes there.') : bad === 1 ? '1 wrong square is marked.' : `${bad} wrong squares are marked.`;
+}
+function show(list) {
+  for (const i of list) { if (pz.cells[i] === '#') continue;
+    if (letter(i) !== pz.cells[i]) { setLetter(i, pz.cells[i]); if (!g.shown.includes(i)) g.shown.push(i); } }
+  note = '';
+  if (filled() === pz.open && !wrong()) g.done = true;
+}
+
+// ---------- drawing ----------
+function buildBoard() {
+  const b = $('board'); b.className = 'board n' + pz.n; b.style.gridTemplateColumns = `repeat(${pz.n}, 1fr)`; b.textContent = '';
+  pz.cells.forEach((ch, i) => {
+    const el = document.createElement(ch === '#' ? 'div' : 'button');
+    el.className = 'cell' + (ch === '#' ? ' block' : ''); el.dataset.i = i;
+    if (ch !== '#') { el.type = 'button'; el.innerHTML = (pz.nums[i] ? `<i>${pz.nums[i]}</i>` : '') + '<b></b>'; }
+    b.appendChild(el);
+  });
+}
+function buildLists() {
+  for (const d of ['A', 'D']) {
+    const ol = $('list' + d); ol.textContent = '';
+    pz.entries.forEach((e, k) => { if (e.dir !== d) return;
+      const li = document.createElement('li'), bt = document.createElement('button');
+      bt.type = 'button'; bt.dataset.k = k; bt.innerHTML = `<b>${e.num}</b><span></span>`; bt.lastChild.textContent = e.clue;
+      li.appendChild(bt); ol.appendChild(li); });
+  }
+}
+function showNote() {
+  const el = $('note'); if (!el) return;
+  el.textContent = saveFailed ? 'This device is not saving your progress right now.' : note;
+  el.classList.toggle('warn', saveFailed);
+}
+function render() {
+  const e = entry(), inWord = new Set(e.cells), bad = new Set(g.bad), shown = new Set(g.shown);
+  for (const el of $('board').children) {
+    const i = +el.dataset.i; if (pz.cells[i] === '#') continue;
+    el.className = 'cell' + (i === sel && !g.done ? ' sel' : inWord.has(i) && !g.done ? ' word' : '') + (bad.has(i) ? ' bad' : '') + (shown.has(i) ? ' shown' : '');
+    el.lastChild.textContent = letter(i);
+    el.setAttribute('aria-label', `Row ${Math.floor(i / pz.n) + 1}, column ${i % pz.n + 1}, ${letter(i) || 'empty'}`);
+  }
+  $('board').classList.toggle('paused', paused); $('cover').hidden = !paused;
+  $('clueNum').textContent = `${e.num} ${e.dir === 'A' ? 'Across' : 'Down'}`; $('clueLine').textContent = paused ? '' : e.clue;
+  $('pzLabel').textContent = `No. ${pz.index + 1}`;
+  $('timerBtn').textContent = fmt(g.sec); $('timerBtn').setAttribute('aria-label', g.done ? 'Time taken' : paused ? 'Resume' : 'Pause');
+  $('pad').hidden = g.done; $('result').hidden = !g.done; $('clueBar').hidden = g.done;
+  if (g.done) {
+    const helped = g.shown.length;
+    $('resultLine').textContent = `No. ${pz.index + 1} in ${fmt(g.sec)}` + (helped ? `, with ${helped} ${helped === 1 ? 'square' : 'squares'} revealed` : '');
+    const next = puzzles.find(p => !(store.games[p.id] && store.games[p.id].done));
+    $('nextPz').hidden = !next; if (next) $('nextPz').dataset.index = next.index;
+  }
+  const cur = pz.at[sel][dir];
+  for (const bt of document.querySelectorAll('.lists button')) { const k = +bt.dataset.k;
+    bt.className = (k === cur && !g.done ? 'cur' : '') + (firstEmpty(pz.entries[k]) === null ? ' full' : ''); }
+  showNote();
+}
+function renderMenu() {
+  const list = $('pzList'); list.textContent = '';
+  for (const p of puzzles) {
+    const s = store.games[p.id], n = s ? s.letters.split('').filter(ch => ch !== '.' && ch !== '#').length : 0;
+    const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.index = p.index;
+    bt.className = 'pz' + (p === pz ? ' cur' : '') + (s && s.done ? ' done' : '');
+    const status = s && s.done ? 'Solved ' + fmt(s.sec) : n ? Math.round(100 * n / p.open) + '% filled' : 'New';
+    bt.innerHTML = `<b>${p.index + 1}</b><small>${p.n}×${p.n} · ${status}</small>`;
+    list.appendChild(bt);
+  }
+  for (const bt of document.querySelectorAll('.tool')) { disarm(bt); bt.disabled = g.done && bt.dataset.act !== 'clear'; }
+}
+function openMenu() { menuOpen = true; renderMenu(); $('menu').hidden = false; }
+function closeMenu() { menuOpen = false; $('menu').hidden = true; }
+
+// a second tap is needed for anything that wipes or gives away the whole grid, and not sooner than 0.7s after the first
+function disarm(bt) { if (bt.dataset.label) { bt.textContent = bt.dataset.label; } bt.classList.remove('arm'); delete bt.dataset.armed; }
+function runTool(bt) {
+  const act = bt.dataset.act;
+  if (bt.dataset.confirm) {
+    if (!bt.dataset.armed) { bt.dataset.label = bt.textContent; bt.textContent = bt.dataset.confirm + ' Tap again'; bt.classList.add('arm'); bt.dataset.armed = Date.now();
+      setTimeout(() => { if (bt.dataset.armed) disarm(bt); }, 5000); return; }
+    if (Date.now() - bt.dataset.armed < 700) return;
+    disarm(bt);
+  }
+  acts[act](); save(); render(); closeMenu();
+}
+
+// ---------- keyboard ----------
+const BACK = '<svg viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5h13a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H8L1.5 9z"/><path d="m11.5 6 6 6m0-6-6 6"/></svg>';
+function buildPad() {
+  const pad = $('pad');
+  ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<'].forEach(row => {
+    const div = document.createElement('div'); div.className = 'padRow';
+    for (const ch of row) { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'key' + (ch === '<' ? ' wide' : '');
+      bt.dataset.key = ch; if (ch === '<') { bt.innerHTML = BACK; bt.setAttribute('aria-label', 'Delete'); } else bt.textContent = ch; div.appendChild(bt); }
+    pad.appendChild(div);
+  });
+  // pointerdown so fast two-thumb typing never drops a letter
+  pad.addEventListener('pointerdown', ev => { const bt = ev.target.closest('.key'); if (!bt) return; ev.preventDefault(); bt.dataset.key === '<' ? erase() : type(bt.dataset.key); });
+}
+
+// ---------- wiring ----------
+function start() {
+  load(); buildPad();
+  if (!puzzles.length) { $('note').textContent = 'No puzzles in this build.'; return; }
+  let index = puzzles.findIndex(p => p.id === store.current);
+  if (index < 0) index = Math.max(0, puzzles.findIndex(p => !(store.games[p.id] && store.games[p.id].done)));
+  open(index);
+  $('board').addEventListener('click', ev => { const el = ev.target.closest('button.cell'); if (el && !paused) select(+el.dataset.i); });
+  $('clueText').addEventListener('click', () => { if (pz.at[sel][dir === 'A' ? 'D' : 'A'] !== undefined) select(sel); });
+  $('prevBtn').addEventListener('click', () => stepEntry(-1));
+  $('nextBtn').addEventListener('click', () => stepEntry(1));
+  document.querySelector('.lists').addEventListener('click', ev => { const bt = ev.target.closest('button'); if (!bt) return; gotoEntry(+bt.dataset.k); window.scrollTo({ top: 0 }); });
+  $('menuBtn').addEventListener('click', openMenu);
+  $('closeMenu').addEventListener('click', closeMenu);
+  $('menu').addEventListener('click', ev => {
+    if (ev.target === $('menu')) return closeMenu();
+    const tool = ev.target.closest('.tool'); if (tool && !tool.disabled) return runTool(tool);
+    const p = ev.target.closest('.pz'); if (p) open(+p.dataset.index);
+  });
+  $('timerBtn').addEventListener('click', () => { if (!g.done) { paused = !paused; render(); } });
+  $('resumeBtn').addEventListener('click', () => { paused = false; render(); });
+  $('nextPz').addEventListener('click', () => open(+$('nextPz').dataset.index));
+  document.addEventListener('keydown', ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === 'Escape') { if (menuOpen) closeMenu(); return; }
+    if (menuOpen || paused) return;
+    const k = ev.key;
+    if (/^[a-zA-Z]$/.test(k)) type(k.toUpperCase());
+    else if (k === 'Backspace' || k === 'Delete') erase();
+    else if (k === 'ArrowLeft') move(0, -1); else if (k === 'ArrowRight') move(0, 1);
+    else if (k === 'ArrowUp') move(-1, 0); else if (k === 'ArrowDown') move(1, 0);
+    else if (k === ' ') select(sel);
+    else if (k === 'Tab' || k === 'Enter') stepEntry(ev.shiftKey ? -1 : 1);
+    else return;
+    ev.preventDefault();
+  });
+  // the clock only runs while the puzzle is on screen and being played
+  let ticks = 0;
+  setInterval(() => {
+    if (!g || g.done || paused || menuOpen || document.hidden) return;
+    g.sec++; $('timerBtn').textContent = fmt(g.sec);
+    if (++ticks % 5 === 0) save();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && g) save(); });
+  window.addEventListener('pagehide', () => { if (g) save(); });
+}
+window.__crossword = { puzzles, state: () => ({ id: pz.id, index: pz.index, sel, dir, paused, note, game: g, store }), open, type, erase, select };
+start();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>

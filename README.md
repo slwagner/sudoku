@@ -7,3 +7,5 @@ A Sudoku that works offline and has no ads. One HTML file, nothing loaded from o
 - `test.js`: Playwright checks (puzzle quality, play, nudges, no outside requests, offline). `node build.js && node test.js`. `node solver/test.js` checks the solver never makes a wrong deduction.
 
 The `gh-pages` branch holds the built files.
+
+`crossword/` holds a second game built the same way: an offline mid-size crossword. See `crossword/README.md`.

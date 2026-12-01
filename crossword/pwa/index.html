@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crossword">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#edf0f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10141b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>Offline Crossword</title>
+<style>
+/* Layout: one narrow column sized for a thumb: status row, the grid, the current clue, a letter keyboard, then the full clue list. No outside files of any kind. */
+:root {
+  --bg: #edf0f5;
+  --board: #ffffff;
+  --ink: #17202e;
+  --muted: #667085;
+  --line: #b4bdcd;
+  --line-strong: #263247;
+  --block: #263247;
+  --pen: #1f55d0;
+  --sel: #9dbafa;
+  --word: #d9e2f2;
+  --bad: #cc2f2f;
+  --bad-bg: #fbdcdc;
+  --key: #ffffff;
+  --key-edge: #cfd6e2;
+  --on: #17202e;
+  --on-ink: #ffffff;
+  --scrim: rgba(18, 24, 36, .45);
+  --good: #0b7f6a;
+  --good-bg: #d6f1ea;
+  --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141b; --board: #171d27; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
+    --line-strong: #7c889e; --block: #05070a; --pen: #8fb0ff; --sel: #2f4b8f; --word: #283449;
+    --bad: #ff8080; --bad-bg: #4b2229; --key: #1b222e; --key-edge: #2e3849; --on: #e8ecf3;
+    --on-ink: #10141b; --scrim: rgba(0, 0, 0, .6); --good: #56d3b8; --good-bg: #16372f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141b; --board: #171d27; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
+  --line-strong: #7c889e; --block: #05070a; --pen: #8fb0ff; --sel: #2f4b8f; --word: #283449;
+  --bad: #ff8080; --bad-bg: #4b2229; --key: #1b222e; --key-edge: #2e3849; --on: #e8ecf3;
+  --on-ink: #10141b; --scrim: rgba(0, 0, 0, .6); --good: #56d3b8; --good-bg: #16372f; color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px;
+  padding-block: 10px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  -webkit-text-size-adjust: 100%;
+}
+button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.app { max-width: 500px; margin-inline: auto; display: flex; flex-direction: column; gap: 10px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.chip {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 999px;
+  padding: 9px 14px; font-weight: 600; min-height: 44px;
+}
+.chip small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.timer { font-variant-numeric: tabular-nums; min-width: 92px; text-align: center; }
+
+.boardWrap { position: relative; width: min(100%, max(240px, calc(100vh - 362px))); align-self: center; }
+.board {
+  container-type: inline-size; display: grid; aspect-ratio: 1;
+  background: var(--line-strong); border: 2px solid var(--line-strong); border-radius: 6px; overflow: hidden; gap: 1px;
+}
+.cell {
+  border: 0; border-radius: 0; background: var(--board); padding: 0; margin: 0; min-width: 0; min-height: 0;
+  display: grid; place-items: center; position: relative;
+  font-weight: 600; line-height: 1; color: var(--pen); text-transform: uppercase;
+}
+.board.n9 .cell { font-size: 22px; font-size: 6.6cqw; }
+.board.n11 .cell { font-size: 18px; font-size: 5.4cqw; }
+.cell b { font-weight: 600; padding-top: 18%; }
+.cell i {
+  position: absolute; top: 4%; left: 7%; font-style: normal; font-weight: 500; color: var(--muted);
+  font-size: 9px; font-size: 2.5cqw; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.board.n11 .cell i { font-size: 8px; font-size: 2.2cqw; }
+.cell.block { background: var(--block); }
+.cell.word { background: var(--word); }
+.cell.sel { background: var(--sel); }
+.cell.sel i, .cell.word i { color: var(--ink); }
+.cell.bad { color: var(--bad); }
+.cell.bad::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px));
+  opacity: .55;
+}
+.cell.shown { color: var(--ink); }
+.cell.shown::before {
+  content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 2.4cqw 2.4cqw 0;
+  border-color: transparent var(--good) transparent transparent;
+}
+.cell:focus-visible { outline-offset: -3px; z-index: 1; }
+.board.paused .cell > * { visibility: hidden; }
+
+.cover {
+  position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 12px;
+  background: var(--board); border: 2px solid var(--line-strong); border-radius: 6px; text-align: center; padding: 16px;
+}
+.cover p { margin: 0; color: var(--muted); }
+
+.clue { display: grid; grid-template-columns: 44px 1fr 44px; align-items: stretch; background: var(--word); border-radius: 12px; min-height: 60px; }
+.clue button { border: 0; background: none; padding: 0; }
+.clue .step { display: grid; place-items: center; color: var(--ink); }
+.clue .step svg { width: 12px; height: 18px; }
+.clueText { text-align: left; padding: 8px 2px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.clueText small { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.clueText span { font-size: 15px; line-height: 1.25; font-weight: 500; }
+
+.pad { display: flex; flex-direction: column; gap: 6px; }
+.padRow { display: flex; gap: 4px; justify-content: center; }
+.key {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 8px; height: 46px; padding: 0;
+  flex: 1 1 0; min-width: 0; max-width: 44px; font-size: 19px; font-weight: 600; line-height: 1; color: var(--ink);
+  display: grid; place-items: center;
+}
+.key:active { background: var(--sel); }
+.key.wide { flex: 1.6 1 0; max-width: 70px; }
+.key svg { width: 24px; height: 18px; }
+
+.result { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 14px 12px; background: var(--good-bg); border-radius: 12px; }
+.result h2 { margin: 0; font-size: 22px; color: var(--good); }
+.result p { margin: 0; }
+.note { margin: 0; text-align: center; color: var(--muted); font-size: 14px; min-height: 20px; }
+.note.warn { color: var(--bad); }
+.primary { border: 0; background: var(--on); color: var(--on-ink); border-radius: 12px; min-height: 46px; padding: 0 20px; font-weight: 700; }
+.plain { border: 0; background: none; color: var(--pen); font-weight: 600; min-height: 44px; padding: 0 6px; }
+
+.lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.lists h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lists ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lists button {
+  display: grid; grid-template-columns: 22px 1fr; gap: 6px; width: 100%; text-align: left; border: 0; background: none;
+  padding: 7px 6px; border-radius: 8px; font-size: 14px; line-height: 1.3; min-height: 36px;
+}
+.lists button b { font-variant-numeric: tabular-nums; text-align: right; }
+.lists button.cur { background: var(--word); }
+.lists button.full { color: var(--muted); }
+
+.scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; align-items: end; z-index: 20; }
+.sheet {
+  background: var(--bg); border-radius: 18px 18px 0 0; max-height: 92%; overflow-y: auto; box-sizing: border-box;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  width: 100%; max-width: 532px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px;
+}
+.sheetHead { display: flex; justify-content: space-between; align-items: center; }
+.sheet h2 { margin: 0; font-size: 20px; }
+.sheet h3 { margin: 4px 0 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.help { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tool {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 46px;
+  font-weight: 600; font-size: 14px; padding: 4px 6px; line-height: 1.2;
+}
+.tool.arm { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.tool:disabled { color: var(--muted); opacity: .55; cursor: default; }
+.puzzles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.pz {
+  border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 64px; padding: 8px 10px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 4px; text-align: left;
+}
+.pz b { font-size: 17px; }
+.pz small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pz.cur { border-color: var(--pen); box-shadow: inset 0 0 0 1px var(--pen); }
+.pz.done { background: var(--good-bg); border-color: transparent; }
+.pz.done small { color: var(--good); font-weight: 600; }
+.small { font-size: 13px; color: var(--muted); margin: 0; line-height: 1.4; }
+@media (prefers-reduced-motion: no-preference) { .key, .cell { transition: background-color .08s; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <button class="chip" id="menuBtn" type="button">Puzzles<small id="pzLabel"></small></button>
+    <button class="chip timer" id="timerBtn" type="button" aria-label="Pause"></button>
+  </div>
+  <div class="boardWrap">
+    <div class="board" id="board" role="grid" aria-label="Crossword grid"></div>
+    <div class="cover" id="cover" hidden>
+      <p>Paused</p>
+      <button class="primary" id="resumeBtn" type="button">Resume</button>
+    </div>
+  </div>
+  <div class="clue" id="clueBar">
+    <button class="step" id="prevBtn" type="button" aria-label="Previous clue"><svg viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 3 9l6 7"/></svg></button>
+    <button class="clueText" id="clueText" type="button" aria-label="Switch between across and down"><small id="clueNum"></small><span id="clueLine"></span></button>
+    <button class="step" id="nextBtn" type="button" aria-label="Next clue"><svg viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m3 2 6 7-6 7"/></svg></button>
+  </div>
+  <p class="note" id="note" aria-live="polite"></p>
+  <div class="pad" id="pad"></div>
+  <div class="result" id="result" hidden>
+    <h2>Solved</h2>
+    <p id="resultLine"></p>
+    <button class="primary" id="nextPz" type="button">Next puzzle</button>
+  </div>
+  <div class="lists">
+    <div><h3>Across</h3><ol id="listA"></ol></div>
+    <div><h3>Down</h3><ol id="listD"></ol></div>
+  </div>
+</div>
+
+<div class="scrim" id="menu" hidden>
+  <div class="sheet" role="dialog" aria-label="Puzzles and help">
+    <div class="sheetHead"><h2>Crossword</h2><button class="plain" id="closeMenu" type="button">Close</button></div>
+    <h3>Help with this puzzle</h3>
+    <div class="help">
+      <button class="tool" data-act="checkCell" type="button">Check square</button>
+      <button class="tool" data-act="checkWord" type="button">Check word</button>
+      <button class="tool" data-act="checkAll" type="button">Check puzzle</button>
+      <button class="tool" data-act="showCell" type="button">Reveal square</button>
+      <button class="tool" data-act="showWord" type="button">Reveal word</button>
+      <button class="tool" data-act="showAll" data-confirm="Reveal it all?" type="button">Reveal puzzle</button>
+    </div>
+    <div class="help"><button class="tool" data-act="clear" data-confirm="Clear it all?" type="button">Clear this puzzle</button></div>
+    <h3>Puzzles</h3>
+    <div class="puzzles" id="pzList"></div>
+    <p class="small">Every puzzle is kept on this device as you leave it. Nothing is loaded from the internet.</p>
+    <p class="small" id="version">Version 2026-12-01 08:00 UTC</p>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const PUZZLES = [{"id":"6edf0cbc","n":9,"rows":["ICE##PAST","TEA#AUDIO","SAT#IRONY","#SEEMS###","#END#USE#","###IDEAL#","DITTO#GIN","ALIEN#ATE","BLED##SET"],"clues":{"ICE":"Frozen water","PAST":"Time gone by","TEA":"Drink that comes in bags","AUDIO":"The sound part of a recording","SAT":"Took a chair","IRONY":"A fire station burning down, for example","SEEMS":"Appears to be","END":"Finish","USE":"Put to work","IDEAL":"Perfect","DITTO":"\"Same here\"","GIN":"Spirit in a martini","ALIEN":"Visitor from another planet","ATE":"Had dinner","BLED":"Lost blood","SET":"Group of matching dishes","ITS":"Belonging to it","DAB":"Small amount, as of paint","CEASE":"Stop","ILL":"Under the weather","EATEN":"Finished off, as a meal","TIE":"Game with no winner","EDITED":"Fixed up, as a draft","AIM":"Point at a target","DON":"Put on, as a hat","PURSUE":"Chase after","ADO":"Fuss","SAGAS":"Long tales of heroes","SIN":"Greed or envy, for one","ELITE":"Best of the best","TOY":"Plaything","NET":"It hangs from a basketball rim"}},{"id":"e53022fb","n":9,"rows":["LEG###SHE","AGES#STAY","BOTH#PORE","###ADORED","#ACRONYM#","SPLITS###","OPEN#OWED","FLAG#REAR","TEN###TRY"],"clues":{"LEG":"Limb with a knee","SHE":"That woman","AGES":"A very long time, informally","STAY":"Not leave","BOTH":"The one and the other","PORE":"Tiny opening in the skin","ADORED":"Loved deeply","ACRONYM":"NASA or scuba, for example","SPLITS":"Gymnast's move with legs flat on the floor","OPEN":"Sign in a shop door","OWED":"Was in debt to","FLAG":"It flies on a pole","REAR":"Back end","TEN":"Number of fingers","TRY":"Have a go","LAB":"Place for test tubes","SOFT":"Like a pillow","EGO":"Sense of self","APPLE":"Fruit in a classic pie","GET":"Receive","CLEAN":"Spotless","SHARING":"Splitting with others","DOT":"Mark over an i","SPONSOR":"Company that pays for a team's jerseys","STORY":"Bedtime request","WET":"Soaked","HAREM":"Women's quarters in an Ottoman palace","EAR":"Hearing organ","EYED":"Looked at","DRY":"Not wet"}},{"id":"e5979ab8","n":11,"rows":["POP####GRAY","IDEAS##LINE","EDDIES#ADDS","##AMENDS###","OWNS#EASIER","VAT#KEY#DRY","ANSWER#MERE","###ANEMIA##","PAIR#DOLLAR","ICON##DELTA","TENS####YET"],"clues":{"POP":"Sound of a balloon bursting","GRAY":"Color between black and white","IDEAS":"Brainstorm output","LINE":"Queue","EDDIES":"Small whirlpools","ADDS":"Does sums","AMENDS":"Changes, as a law","OWNS":"Has as property","EASIER":"Less of a challenge","VAT":"Large tub for dye or wine","KEY":"Lock opener","DRY":"Not wet","ANSWER":"What goes in a crossword grid","MERE":"Nothing more than","ANEMIA":"Condition often caused by too little iron","PAIR":"Two of a kind","DOLLAR":"100 cents","ICON":"Small picture you tap to open an app","DELTA":"Where a river fans out into the sea","TENS":"Bills with Hamilton on them","YET":"So far","PIE":"Dessert with a crust","OVA":"Egg cells","PIT":"Stone in a peach","ODD":"Like 3, 5 and 7","WAN":"Pale and tired-looking","ACE":"Top card in the deck","PEDANTS":"Sticklers for small details","ION":"Atom with an electric charge","AIMS":"Goals","WARNS":"Tells about a danger ahead","SEE":"Use your eyes","KEN":"Range of knowledge","SNEERED":"Curled a lip in scorn","DAY":"24 hours","MOD":"Stylish, in 1960s London","GLASS":"Window material","MILE":"5,280 feet","RID":"Free, with \"of\"","IDEALLY":"In a perfect world","AND":"Plus","ERR":"Make a mistake","ATE":"Had dinner","YES":"Opposite of no","RYE":"Bread for a Reuben","RAT":"Rodent bigger than a mouse"}},{"id":"67910fb3","n":9,"rows":["OVER##WAY","WIRE#FIRE","LEAF#IDEA","###LINEAR","#OPENERS#","BLOCKS###","EDIT#SPAN","TENS#ERGO","ART##DOOR"],"clues":{"OVER":"Finished","WAY":"Route","WIRE":"Thin metal thread","FIRE":"It needs fuel, heat and oxygen","LEAF":"It turns color in the fall","IDEA":"Light-bulb moment","LINEAR":"In a straight path","OPENERS":"First acts at a concert","BLOCKS":"Toddler's stacking toys","EDIT":"Fix up a draft","SPAN":"Distance from one end of a bridge to the other","TENS":"Bills with Hamilton on them","ERGO":"Therefore, in Latin","ART":"Museum display","DOOR":"It swings on hinges","OWL":"Bird that hoots at night","BETA":"Greek letter after alpha","VIE":"Compete","OLDER":"Born earlier","ERA":"Period of history","POINT":"Sharp end of a pencil","REFLECTS":"Does what a mirror does","INK":"Pen filler","FINESSED":"Handled with skill and tact","WIDER":"Broader","PRO":"Not an amateur","AREAS":"Regions","AGO":"In the past","YEAR":"12 months","NOR":"Neither's partner"}},{"id":"112f958f","n":9,"rows":["PUT##PLOY","ASH#TRIBE","TEE#RESET","#DYNASTY#","###OPT###","#TRIPODS#","THOSE#RUB","WIPED#ARE","ONES##WED"],"clues":{"PUT":"Place","PLOY":"Clever trick","ASH":"What a campfire leaves behind","TRIBE":"Group led by a chief","TEE":"Peg for a golf ball","RESET":"Set back to zero","DYNASTY":"Line of rulers from one family","OPT":"Choose, with \"for\"","TRIPODS":"Three-legged camera stands","THOSE":"The ones over there","RUB":"Massage","WIPED":"Cleaned with a cloth","ARE":"\"How ___ you?\"","ONES":"Singles in a wallet","WED":"Get married","PAT":"Gentle tap on the back","TWO":"Number in a pair","USED":"Secondhand","THIN":"Slim","THEY":"Those people","ROPE":"Cowboy's lasso material","NOISES":"Bangs, creaks and squeaks","TRAPPED":"Stuck with no way out","PRESTO":"Magician's word","LIST":"What you take to the grocery store","DRAW":"Make a picture with a pencil","OBEY":"Do as you're told","SURE":"Certain","YET":"So far","BED":"Where you sleep"}},{"id":"0b2f767a","n":11,"rows":["FIT###OLD##","ANON##WIRES","UNDO#INSERT","LEARNS#PAGE","TRY#USE#MOP","####MUD####","ERA#BIG#TWO","WARS#NEARER","ENDING#ROAD","STOLE##MOVE","##ROW###PER"],"clues":{"FIT":"In good shape","OLD":"Getting on in years","ANON":"Unnamed author, for short","WIRES":"Tangle behind the TV","UNDO":"Take back, as the last change","INSERT":"Put in","LEARNS":"Picks up, as a skill","PAGE":"One side of a sheet in a book","TRY":"Have a go","USE":"Put to work","MOP":"Floor cleaner with a long handle","MUD":"Wet dirt","ERA":"Period of history","BIG":"Large","TWO":"Number in a pair","WARS":"Long armed conflicts","NEARER":"Not as far","ENDING":"Last part of a story","ROAD":"Cars drive on it","STOLE":"Took without asking","MOVE":"Change houses","ROW":"Use oars","PER":"For each","FAULT":"\"It's not my ___!\"","EWES":"Female sheep","INNER":"Kind of tube or circle","RANT":"Long angry speech","TODAY":"This very day","ARDOR":"Passion","NOR":"Neither's partner","SILO":"Tall farm tower for grain","NUMB":"Without feeling, like a cold toe","NEW":"Just out of the box","ISSUING":"Giving out officially, as passports","OWN":"Have as your property","EDGE":"Where a table ends","LISP":"Trouble saying the letter S","ARM":"It runs from shoulder to wrist","DREAM":"Story your sleeping mind tells","TROOP":"Group of scouts","ERGO":"Therefore, in Latin","WEAVE":"Make cloth on a loom","STEP":"One stair","ORDER":"Tell the waiter what you want"}},{"id":"697a6650","n":9,"rows":["WON##ADDS","OVA##WORK","RUMP#AWAY","EMERGING#","###EAT###","#PRESENTS","LAIN#DIRE","ELSE##CUE","DEED##KEN"],"clues":{"WON":"Came in first","ADDS":"Does sums","OVA":"Egg cells","WORK":"What you do for a living","RUMP":"Hind part of an animal","AWAY":"Not at home","EMERGING":"Coming into view","EAT":"Have a meal","PRESENTS":"Wrapped things under the tree","LAIN":"Rested flat, as in \"had ___ there for hours\"","DIRE":"Extremely serious","ELSE":"\"Anything ___?\"","CUE":"Pool player's stick","DEED":"Paper that shows who owns a house","KEN":"Range of knowledge","WORE":"Had on","LED":"Was out in front","OVUM":"Egg cell","PALE":"Light in color","NAME":"What goes on a luggage tag","RISE":"What bread dough does","PREENED":"Smoothed its feathers, as a bird","GAS":"Neither solid nor liquid","AWAITED":"Waited for","DOWN":"Opposite of across","NICK":"Small cut from shaving","DRAG":"Pull along the ground","TRUE":"Not false","SKY":"Where the clouds are","SEEN":"Spotted"}},{"id":"423f14ca","n":9,"rows":["SAW##APT#","ITEM#PLOW","TORE#PUMA","#MESSAGES","###SIR###","OFFICERS#","DARE#NOON","DIES#TAME","#LET##DEW"],"clues":{"SAW":"Tool with teeth","APT":"Fitting","ITEM":"Thing on a list","PLOW":"Farm tool that turns the soil","TORE":"Ripped","PUMA":"Mountain lion","MESSAGES":"Texts and voicemails","SIR":"Polite word for a man","OFFICERS":"Police on the beat","DARE":"\"Truth or ___\"","NOON":"Midday","DIES":"Runs out of power, as a battery","TAME":"Not wild","LET":"Allow","DEW":"Morning drops on the grass","SIT":"Command to a dog","ODD":"Like 3, 5 and 7","ATOM":"Smallest unit of an element","FAIL":"Not pass","WERE":"\"We ___ just leaving\"","FREE":"Costing nothing","MESSIEST":"Least tidy","SIC":"Bracketed word after a quoted mistake","APPARENT":"Easy to see","PLUG":"It goes into a wall socket","ROAD":"Cars drive on it","TOME":"Big heavy book","SOME":"A few","WAS":"Used to be","NEW":"Just out of the box"}},{"id":"8b4f2700","n":11,"rows":["#STAR##BULB","#TRIO##USER","ROAMED#TUNE","END#SIT#ADD","DEEM#SOILS#","###ERUPT###","#BONUS#SWAP","CAM#NET#ARE","UNIT#DRAGON","BATH##AGES#","ELSE##POSE#"],"clues":{"STAR":"The sun is one","BULB":"It screws into a lamp","TRIO":"Group of three","USER":"Person with a login","ROAMED":"Wandered","TUNE":"Melody","END":"Finish","SIT":"Command to a dog","ADD":"Put two and two together","DEEM":"Consider to be","SOILS":"Gets dirty","ERUPT":"What a volcano may do","BONUS":"Extra pay at the end of the year","SWAP":"Trade","CAM":"Video recorder, for short","NET":"It hangs from a basketball rim","ARE":"\"How ___ you?\"","UNIT":"Inch or ounce","DRAGON":"Fire-breathing beast","BATH":"Long soak in a tub","AGES":"A very long time, informally","ELSE":"\"Anything ___?\"","POSE":"Hold still for the camera","RED":"Color of a stop sign","CUBE":"Shape of a die","STONE":"Small rock","BANAL":"Dull and unoriginal","TRADE":"Swap","OMITS":"Leaves out","AIM":"Point at a target","MEN":"Guys","THE":"Most common word in English","ROES":"Small deer of Europe","RUN":"Go faster than a jog","DISUSED":"No longer in service, like an old rail line","TOP":"Highest point","TRAP":"Mouse catcher","BUT":"However","ITS":"Belonging to it","AGO":"In the past","USUAL":"Normal","WAGES":"Pay for hourly work","LENDS":"Lets someone borrow","AROSE":"Got up","BRED":"Raised, as cattle","PEN":"It writes in ink"}},{"id":"df49ae50","n":9,"rows":["ALL##SETS","NAIL#PART","TYPE#AREA","##SCANNER","###TIN###","ASSURED##","CHAR#RARE","TONE#SMUG","SEES##PEG"],"clues":{"ALL":"Every bit","SETS":"Goes down, as the sun","NAIL":"Hammer's target","PART":"Role in a play","TYPE":"Use a keyboard","AREA":"Length times width","SCANNER":"Machine that makes a digital copy of a page","TIN":"Metal in old cans","ASSURED":"Promised with confidence","CHAR":"Burn on the outside","RARE":"Hard to find","TONE":"Sound you leave a message after","SMUG":"A little too pleased with oneself","SEES":"Notices","PEG":"Hook for a coat","ANT":"Tiny picnic crasher","ACTS":"Parts of a play","LAY":"Put down gently","SHOE":"It has a sole and laces","LIPS":"They do the kissing","SANE":"Of sound mind","LECTURES":"Professors' talks","AIR":"What a tire is filled with","SPANNERS":"Wrenches, in Britain","EARN":"Make, as a salary","DAMP":"Slightly wet","TREE":"Oak or maple","RUE":"Regret","STAR":"The sun is one","EGG":"Omelet need"}},{"id":"6b94d4fa","n":9,"rows":["COAL##LED","ARRAY#ADO","METRO#PIG","###GUEST#","#SHE#YES#","#HORSE###","RIP#ALPHA","ONE#WIRED","WED##DONS"],"clues":{"COAL":"Black fuel dug from a mine","LED":"Was out in front","ARRAY":"Impressive display","ADO":"Fuss","METRO":"Subway in Paris","PIG":"Farm animal that oinks","GUEST":"Person you invited","SHE":"That woman","YES":"Opposite of no","HORSE":"Animal with a mane and a saddle","RIP":"Tear","ALPHA":"First Greek letter","ONE":"Number before two","WIRED":"Jittery from too much coffee","WED":"Get married","DONS":"Puts on, as a coat","CAM":"Video recorder, for short","ROW":"Use oars","ORE":"Rock that holds metal","SHINE":"What polished shoes do","ART":"Museum display","HOPED":"Wished","LARGER":"Bigger","YOU":"The person reading this","SAW":"Tool with teeth","EYELID":"It closes when you blink","LAPSE":"Small slip, as of memory","PRO":"Not an amateur","EDITS":"Changes to a draft","HEN":"Egg layer","DOG":"Pet that fetches","ADS":"Breaks in a podcast"}},{"id":"56e60218","n":11,"rows":["##GALA#INTO","DARNED#MOAN","ERODES#POKE","BIG###DONE#","TAG#DAIS###","##YOUNGER##","###PAYS#AGE","#FEEL###ION","PLAN#BIASED","ROSE#ACCESS","OWED#NETS##"],"clues":{"GALA":"Fancy party","INTO":"Keen on, informally","DARNED":"Mended, as a sock","MOAN":"Low sound of complaint","ERODES":"Wears away, as a riverbank","POKE":"Jab with a finger","BIG":"Large","DONE":"Finished","TAG":"Game where someone is \"it\"","DAIS":"Raised platform for a speaker","YOUNGER":"Born later","PAYS":"Settles the bill","AGE":"Number of candles on the cake","FEEL":"Sense by touch","ION":"Atom with an electric charge","PLAN":"Map out ahead of time","BIASED":"Not fair to both sides","ROSE":"Flower with thorns","ACCESS":"Way in","OWED":"Was in debt to","NETS":"Fishing gear","DEBT":"Money you owe","PRO":"Not an amateur","ARIA":"Solo at the opera","FLOW":"Move like a river","GROGGY":"Barely awake","EASE":"Lack of difficulty","AND":"Plus","OPENED":"Unlocked and pushed, as a door","LEE":"Side sheltered from the wind","DUAL":"Having two parts","ADS":"Breaks in a podcast","ANY":"Whichever one","BAN":"Forbid","DIGS":"Uses a shovel","ICE":"Frozen water","IMPOSE":"Force on others, as a rule","ACT":"Do something","NOON":"Midday","RAISES":"Bumps in pay","TAKE":"Grab","GOES":"Leaves","ONE":"Number before two","ENDS":"Finishes"}},{"id":"fcfd3bc9","n":9,"rows":["HIS###WHO","EDIT#CHAP","RELY#RENT","BATCHING#","###OUT###","#PROMISED","SEEN#CODE","ENDS#SIGN","ASS###LET"],"clues":{"HIS":"Belonging to him","WHO":"Which person","EDIT":"Fix up a draft","CHAP":"Fellow, in Britain","RELY":"Depend","RENT":"Monthly payment to a landlord","BATCHING":"Grouping together, as orders","OUT":"Not in","PROMISED":"Gave your word","SEEN":"Spotted","CODE":"What a programmer writes","ENDS":"Finishes","SIGN":"Write your name on the line","ASS":"Donkey","LET":"Allow","HERB":"Basil or mint","SEA":"Salt water","IDEA":"Light-bulb moment","PENS":"They write in ink","SILT":"Fine mud a river leaves behind","REDS":"Merlot and malbec","TYCOONS":"Very rich business owners","HUM":"Sing with your mouth closed","CRITICS":"People who review films","WHEN":"At what time","SOIL":"What plants grow in","HANG":"Put on a hook","EDGE":"Where a table ends","OPT":"Choose, with \"for\"","DENT":"Small hollow in a car door"}},{"id":"56358146","n":9,"rows":["OUT##ALAS","USES#DICE","REAL#OMIT","#DROPPED#","###BIT###","#SUBSIST#","PIPE#NEAR","ODOR#GALA","PENS##TEN"],"clues":{"OUT":"Not in","ALAS":"\"Sad to say...\"","USES":"Puts to work","DICE":"Cubes rolled in a board game","REAL":"Not fake","OMIT":"Leave out","DROPPED":"Let fall","BIT":"Small piece","SUBSIST":"Barely get by","PIPE":"Tube under the sink","NEAR":"Close by","ODOR":"Smell","GALA":"Fancy party","PENS":"They write in ink","TEN":"Number of fingers","OUR":"Belonging to us","POP":"Sound of a balloon bursting","USED":"Secondhand","SIDE":"A square has four","TEAR":"Drop from a crying eye","UPON":"\"Once ___ a time\"","SLOBBERS":"Drools, like a happy dog","PIS":"Greek letters used for 3.14...","ADOPTING":"Taking home from the shelter","LIME":"Green citrus fruit","SEAT":"Chair","ACID":"Vinegar or lemon juice, chemically","TALE":"Story","SET":"Group of matching dishes","RAN":"Jogged, but faster"}},{"id":"b4002d1c","n":11,"rows":["##DID##AGE#","AORTA#FIRMS","CROSS#ADOBE","TAN#HER#WET","#LEVEL#AND#","###ADOPT###","#OWN#PRESS#","HUH#SEE#TEA","UTERI#FOALS","MERIT#EVILS","#RED##RAN##"],"clues":{"DID":"Carried out","AGE":"Number of candles on the cake","AORTA":"Main artery from the heart","FIRMS":"Law offices and such","CROSS":"Go from one side of the street to the other","ADOBE":"Sun-dried clay brick","TAN":"Result of a week at the beach","HER":"Belonging to that woman","WET":"Soaked","LEVEL":"Tool with a bubble","AND":"Plus","ADOPT":"Take home from the shelter","OWN":"Have as your property","PRESS":"Push, as a button","HUH":"\"What did you say?\"","SEE":"Use your eyes","TEA":"Drink that comes in bags","UTERI":"Wombs","FOALS":"Baby horses","MERIT":"Kind of badge a scout earns","EVILS":"Wicked things","RED":"Color of a stop sign","RAN":"Jogged, but faster","ACT":"Do something","HUM":"Sing with your mouth closed","ORAL":"Spoken, not written","OUTER":"Kind of space beyond the sky","DRONE":"Small flying camera","WHERE":"In what place","ITS":"Belonging to it","VAN":"Vehicle for a moving company","RID":"Free, with \"of\"","DASHED":"Ran in a hurry","SIT":"Command to a dog","ELOPE":"Run off to get married","FAR":"A long way off","PREFER":"Like better","AID":"Help","ATE":"Had dinner","OVA":"Egg cells","GROWN":"Fully adult","STAIN":"Mark left by spilled wine","EMBED":"Fix firmly inside something","SELL":"Trade for money","SET":"Group of matching dishes","ASS":"Donkey"}},{"id":"22071650","n":9,"rows":["LOG##ASKS","APE##SOIL","NETS#PONY","ENSURING#","###BAR###","#ANSWERED","TREE#SAVE","HEAT##TIE","EARS##ELM"],"clues":{"LOG":"Fireplace fuel","ASKS":"Poses a question","APE":"Gorilla or chimp","SOIL":"What plants grow in","NETS":"Fishing gear","PONY":"Small horse","ENSURING":"Making certain","BAR":"Place to order a drink","ANSWERED":"Picked up the phone","TREE":"Oak or maple","SAVE":"Put money aside","HEAT":"What an oven gives off","TIE":"Game with no winner","EARS":"A rabbit has long ones","ELM":"Shade tree with a street named after it","LANE":"Strip of a highway or a pool","THE":"Most common word in English","OPEN":"Sign in a shop door","AREA":"Length times width","GETS":"Receives","NEAR":"Close by","SUBSETS":"Groups inside larger groups, in math","RAW":"Not cooked","ASPIRES":"Aims high","SOON":"Before long","RATE":"Give stars to","KING":"Chess piece you must protect","EVIL":"Wicked","SLY":"Cunning, like a fox","DEEM":"Consider to be"}},{"id":"5c912cd7","n":9,"rows":["PAY##SLOW","OWE##COPE","SETS#HATE","EDITIONS#","###ALL###","#GARLANDS","BELT#ROUT","EASE##TEE","TROD##ELM"],"clues":{"PAY":"Settle the bill","SLOW":"Like a snail","OWE":"Be in debt to","COPE":"Manage to deal with things","SETS":"Goes down, as the sun","HATE":"Opposite of love","EDITIONS":"Printings of a book","ALL":"Every bit","GARLANDS":"Strings of flowers","BELT":"It holds up your pants","ROUT":"Lopsided defeat","EASE":"Lack of difficulty","TEE":"Peg for a golf ball","TROD":"Stepped","ELM":"Shade tree with a street named after it","POSE":"Hold still for the camera","BET":"Wager","AWED":"Filled with wonder","GEAR":"First or reverse","YETI":"Legendary snow creature of the Himalayas","ALSO":"As well","STARTED":"Got going","ILL":"Under the weather","SCHOLAR":"Learned person","LOAN":"Money from a bank, to be paid back","NOTE":"Short message left on the fridge","OPTS":"Makes a choice","DUEL":"Fight with swords at dawn","WEE":"Very small, in Scotland","STEM":"Part of a flower you hold"}},{"id":"446cb759","n":11,"rows":["GAS#FAN#APT","ART#ICE#ERA","PEOPLES#RIP","#SPOT#TWIN#","###THE#EAT#","##PAYROLL##","#HIT#RID###","#EGOS#LESS#","ODE#EVIDENT","AGO#LIE#COO","FEN#FAR#TWO"],"clues":{"GAS":"Neither solid nor liquid","FAN":"It cools a room with spinning blades","APT":"Fitting","ART":"Museum display","ICE":"Frozen water","ERA":"Period of history","PEOPLES":"Nations and ethnic groups","RIP":"Tear","SPOT":"Common name for a dog with patches","TWIN":"Sibling born the same day","THE":"Most common word in English","EAT":"Have a meal","PAYROLL":"List of workers and what each is paid","HIT":"Chart-topping song","RID":"Free, with \"of\"","EGOS":"Big ones need stroking","LESS":"Not as much","ODE":"Poem of praise","EVIDENT":"Plain to see","AGO":"In the past","LIE":"Tell a fib","COO":"Sound from a dove","FEN":"Low, marshy land","FAR":"A long way off","TWO":"Number in a pair","GAP":"Space between two teeth","OAF":"Clumsy person","ARES":"Greek god of war","HEDGE":"Row of bushes along a yard","STOP":"Word on a red eight-sided sign","PIGEON":"City bird on a statue","POTATO":"Vegetable that becomes a french fry","FILTHY":"Very dirty","SELF":"\"Do it your___\"","ACE":"Top card in the deck","ERR":"Make a mistake","VIA":"By way of","NEST":"Home made of twigs","OILIER":"More greasy","WELDED":"Joined with a torch, as steel","AERIAL":"Like a photo taken from a plane","SECT":"Small religious group","PRINT":"Put on paper from a computer","SNOW":"What a blizzard brings","TAP":"Kitchen faucet","TOO":"As well"}},{"id":"d7aa0b24","n":9,"rows":["#MOD##TAP","KIWI#DICE","ITEM#EMIT","DESIGNED#","###NOT###","#CRITICAL","ALAS#SORE","SUCH#TOME","HEY##SKY#"],"clues":{"MOD":"Stylish, in 1960s London","TAP":"Kitchen faucet","KIWI":"Fuzzy brown fruit, green inside","DICE":"Cubes rolled in a board game","ITEM":"Thing on a list","EMIT":"Give off, as light","DESIGNED":"Drew up plans for","NOT":"Word that turns a sentence around","CRITICAL":"Extremely important","ALAS":"\"Sad to say...\"","SORE":"Aching after a workout","SUCH":"\"___ is life\"","TOME":"Big heavy book","HEY":"\"Hi there!\"","SKY":"Where the clouds are","KID":"Young goat","ASH":"What a campfire leaves behind","MITE":"Tiny bug in house dust","CLUE":"Hint for a detective","OWES":"Is in debt to","RACY":"A bit risque","DIMINISH":"Get smaller","GOT":"Received","DENTISTS":"They fill cavities","TIME":"What a clock tells","COOK":"Make dinner","ACID":"Vinegar or lemon juice, chemically","ARMY":"Soldiers on land","PET":"Cat or goldfish","LEE":"Side sheltered from the wind"}},{"id":"58d6d091","n":9,"rows":["BID###FAR","ICON#URGE","GENE#PORE","###TURNED","#REWRITE#","BELONG###","OVER#HOLE","MUCK#TWIG","BET###LEG"],"clues":{"BID":"Offer at an auction","FAR":"A long way off","ICON":"Small picture you tap to open an app","URGE":"Strong wish","GENE":"Unit of heredity","PORE":"Tiny opening in the skin","TURNED":"Went left or right","REWRITE":"Second draft","BELONG":"Fit in","OVER":"Finished","HOLE":"What a doughnut has in the middle","MUCK":"Mud and mess","TWIG":"Small thin branch","BET":"Wager","LEG":"Limb with a knee","BIG":"Large","BOMB":"Flop badly at the box office","ICE":"Frozen water","REVUE":"Stage show of songs and sketches","DON":"Put on, as a hat","ELECT":"Vote into office","NETWORK":"Computers linked together","URN":"Vase with a lid","UPRIGHT":"Standing straight","FRONT":"Opposite of back","OWL":"Bird that hoots at night","AGREE":"See eye to eye","LIE":"Tell a fib","REED":"Tall grass by a pond","EGG":"Omelet need"}},{"id":"13dd2efa","n":11,"rows":["#ACT##ITS##","BROWN#NOTES","IGLOO#VERGE","DUO#WHO#AGE","#ERR#OKAYS#","###ABLER###","#LINED#EAT#","BAN#ASK#NAB","ATLAS#EAGLE","DEALT#YIELD","##YES##DRY#"],"clues":{"ACT":"Do something","ITS":"Belonging to it","BROWN":"Color of chocolate","NOTES":"What you take in class","IGLOO":"House built of snow blocks","VERGE":"Brink","DUO":"Pair of performers","WHO":"Which person","AGE":"Number of candles on the cake","ERR":"Make a mistake","OKAYS":"Approves","ABLER":"More capable","LINED":"Like notebook paper","EAT":"Have a meal","BAN":"Forbid","ASK":"Pose a question","NAB":"Catch, as a thief","ATLAS":"Book of maps","EAGLE":"Bird on the U.S. seal","DEALT":"Handed out the cards","YIELD":"Give way to other traffic","YES":"Opposite of no","DRY":"Not wet","BID":"Offer at an auction","BAD":"Not good","ARGUE":"Have a heated disagreement","LATE":"After the deadline","COLOR":"Red, green or blue","INLAY":"Wood or shell set into a surface","TWO":"Number in a pair","RAN":"Jogged, but faster","ALE":"Pub pour","NOW":"At this moment","BEASTS":"Wild animals","HOLDS":"Has in hand","INVOKE":"Call on, as a rule or a right","KEY":"Lock opener","TOE":"It can be stubbed","ARE":"\"How ___ you?\"","AID":"Help","STRAY":"Dog with no home","ANGER":"Rage","EGGS":"They come by the dozen","TALLY":"Running count","SEE":"Use your eyes","BED":"Where you sleep"}},{"id":"21d5f55f","n":9,"rows":["EYE##SWAT","BOAT#HERO","BUSY#ONTO","#REPORTS#","###EAT###","#MISREAD#","WADE#SWIM","HILT#TAKE","ONES##YEW"],"clues":{"EYE":"It has a pupil and a lid","SWAT":"Hit, as a fly","BOAT":"Canoe or kayak","HERO":"One who saves the day","BUSY":"Having a lot to do","ONTO":"Aware of, as a scheme","REPORTS":"Tells the news","EAT":"Have a meal","MISREAD":"Got the wrong meaning from, as a sign","WADE":"Walk through shallow water","SWIM":"Do laps in a pool","HILT":"Handle of a sword","TAKE":"Grab","ONES":"Singles in a wallet","YEW":"Evergreen with red berries","EBB":"Flow back out, as the tide","WHO":"Which person","YOUR":"Belonging to you","MAIN":"Most important","EASE":"Lack of difficulty","IDLE":"Not doing anything","TYPESETS":"Arranges text for printing","OAR":"Rowboat need","SHORTEST":"Least tall","WENT":"Left","AWAY":"Not at home","ARTS":"Painting, music and dance","DIKE":"Wall that holds back the sea","TOO":"As well","MEW":"Kitten's cry"}},{"id":"6f7eb1c3","n":9,"rows":["DAY##CLAP","IRE#SUITE","VIA#PREEN","EARNED###","##SELLS##","###ELECTS","ASIDE#OWE","RACED#PIN","EYED##END"],"clues":{"DAY":"24 hours","CLAP":"Applaud","IRE":"Anger","SUITE":"Set of hotel rooms","VIA":"By way of","PREEN":"Smooth feathers with a beak","EARNED":"Made, as a salary","SELLS":"Trades for money","ELECTS":"Votes into office","ASIDE":"Actor's remark to the audience","OWE":"Be in debt to","RACED":"Ran against others","PIN":"Bowling target","EYED":"Looked at","END":"Finish","DIVE":"Jump in head first","ARE":"\"How ___ you?\"","ARIA":"Solo at the opera","SAY":"Speak","YEARS":"There are ten in a decade","ICE":"Frozen water","NEEDED":"Could not do without","SPELLED":"Said letter by letter","CURDLE":"Go lumpy, as sour milk","LIE":"Tell a fib","SCOPE":"How much a project covers","ATE":"Had dinner","TWIN":"Sibling born the same day","PEN":"It writes in ink","SEND":"Button that fires off an email"}},{"id":"bee6b232","n":11,"rows":["LAW#AYE#ACE","ABANDON#BUG","NOXIOUS#LEG","EVIL##USE##","SEE##ARE###","##REGRETS##","###YET##TAB","##TEA##PUMA","ATE#RESIDED","ION#ERASING","MOD#DRY#ODE"],"clues":{"LAW":"What a judge applies","AYE":"Yes, at sea","ACE":"Top card in the deck","ABANDON":"Leave behind for good","BUG":"Flaw in software","NOXIOUS":"Harmful to breathe, as fumes","LEG":"Limb with a knee","EVIL":"Wicked","USE":"Put to work","SEE":"Use your eyes","ARE":"\"How ___ you?\"","REGRETS":"Things you wish you had done differently","YET":"So far","TAB":"What you run up at a bar","TEA":"Drink that comes in bags","PUMA":"Mountain lion","ATE":"Had dinner","RESIDED":"Lived somewhere","ION":"Atom with an electric charge","ERASING":"Rubbing out pencil marks","MOD":"Stylish, in 1960s London","DRY":"Not wet","ODE":"Poem of praise","LANES":"Bowling alley strips","AIM":"Point at a target","ABOVE":"Higher than","TOO":"As well","WAXIER":"More like a candle to the touch","TEND":"Look after, as a garden","NIL":"Zero, in a soccer score","EYE":"It has a pupil and a lid","ADO":"Fuss","GEARED":"Aimed, with \"toward\"","YOU":"The person reading this","ART":"Museum display","ERR":"Make a mistake","ENSURE":"Make certain","SAY":"Speak","SET":"Group of matching dishes","PIS":"Greek letters used for 3.14...","ABLE":"Having the skill","STUDIO":"Apartment with one main room","CUE":"Pool player's stick","AMEND":"Change, as a law","EGG":"Omelet need","BADGE":"Sheriff's star"}},{"id":"31292dbc","n":9,"rows":["PUT###MUD","USAGE#ONE","BEGUN#TIE","###EDITOR","#HIS#SON#","LENSES###","OLD#AURAS","ALE#TEACH","FOX###WEE"],"clues":{"PUT":"Place","MUD":"Wet dirt","USAGE":"How a word is commonly employed","ONE":"Number before two","BEGUN":"Under way","TIE":"Game with no winner","EDITOR":"Person who fixes a writer's draft","HIS":"Belonging to him","SON":"Male child","LENSES":"Glass parts of eyeglasses","OLD":"Getting on in years","AURAS":"Glows said to surround people","ALE":"Pub pour","TEACH":"Give lessons","FOX":"Sly animal with a bushy tail","WEE":"Very small, in Scotland","PUB":"Place for a pint","LOAF":"Whole bread before slicing","USE":"Put to work","HELLO":"Word said when answering the phone","TAG":"Game where someone is \"it\"","INDEX":"List at the back of a book","GUESS":"Answer without knowing","END":"Finish","EAT":"Have a meal","ISSUE":"One copy of a magazine","MOTTO":"Short saying a group lives by","RAW":"Not cooked","UNION":"Group that bargains for workers","ACE":"Top card in the deck","DEER":"Animal caught in headlights","SHE":"That woman"}},{"id":"67160699","n":9,"rows":["FUN##ODDS","ERA#TRIAL","EGG#HASTY","#ESSENCE#","###TAG###","#PROTECT#","GLARE#LOW","EATER#UGH","EYES##BAY"],"clues":{"FUN":"A good time","ODDS":"Chances","ERA":"Period of history","TRIAL":"Court case","EGG":"Omelet need","HASTY":"Done too fast","ESSENCE":"The most basic nature of a thing","TAG":"Game where someone is \"it\"","PROTECT":"Keep safe","GLARE":"Angry stare","LOW":"Not high","EATER":"Diner","UGH":"\"Yuck!\"","EYES":"They may be blue or brown","BAY":"Body of water smaller than a gulf","FEE":"Charge for a service","GEE":"\"Golly!\"","URGE":"Strong wish","PLAY":"What kids do at recess","NAGS":"Reminds again and again","RATE":"Give stars to","STORES":"Shops","THEATER":"Where a play is put on","ORANGE":"Fruit with a peel and segments","DISC":"Frisbee shape","CLUB":"Golfer's iron or wood","DATE":"Dinner and a movie, maybe","TOGA":"Robe in ancient Rome","SLY":"Cunning, like a fox","WHY":"For what reason"}},{"id":"be7df632","n":9,"rows":["MAY##APT#","EYES#CLIP","NEST#RARE","###RIOTER","#SKINNED#","STOCKY###","HEAT#MILE","YELL#STIR","#PAY##SEA"],"clues":{"MAY":"Month after April","APT":"Fitting","EYES":"They may be blue or brown","CLIP":"Short piece of a video","NEST":"Home made of twigs","RARE":"Hard to find","RIOTER":"Member of a violent crowd","SKINNED":"Scraped, as a knee","STOCKY":"Short and solidly built","HEAT":"What an oven gives off","MILE":"5,280 feet","YELL":"Shout","STIR":"Mix with a spoon","PAY":"Settle the bill","SEA":"Salt water","MEN":"Guys","SHY":"Slow to speak up","AYE":"Yes, at sea","STEEP":"Hard to climb, as a hill","YES":"Opposite of no","KOALA":"Australian animal that eats eucalyptus","STRICTLY":"With no exceptions","INK":"Pen filler","ACRONYMS":"NASA and scuba, for two","PLATE":"Dinner dish","ITS":"Belonging to it","TIRED":"Ready for bed","LIE":"Tell a fib","PER":"For each","ERA":"Period of history"}},{"id":"d12bf343","n":9,"rows":["STEP##FAR","TAKES#ORE","EXERT#LED","MISTOOK##","###ERR###","##BRIDGED","YOU#NERVE","EAR#GRIEF","TRY##SPRY"],"clues":{"STEP":"One stair","FAR":"A long way off","TAKES":"Grabs","ORE":"Rock that holds metal","EXERT":"Apply, as pressure","LED":"Was out in front","MISTOOK":"Confused for something else","ERR":"Make a mistake","BRIDGED":"Spanned, as a river","YOU":"The person reading this","NERVE":"It carries signals to the brain","EAR":"Hearing organ","GRIEF":"Deep sorrow","TRY":"Have a go","SPRY":"Lively for one's age","STEM":"Part of a flower you hold","YET":"So far","TAXI":"Cab","OAR":"Rowboat need","EKES":"Barely makes, with \"out\"","BURY":"Hide in the ground, as treasure","PERTER":"More cheeky","STORING":"Putting away for later","ORDERS":"What a waiter writes down","FOLK":"Music played on banjos and fiddles","GRIP":"Hold tightly","ARE":"\"How ___ you?\"","EVER":"At any time","RED":"Color of a stop sign","DEFY":"Refuse to obey"}},{"id":"242a83e9","n":9,"rows":["OPUS##MAY","PASTA#OWE","TREES#SAT","###WHISK#","#ATE#DYE#","#RADII###","PEN#TOTAL","INK#STORE","GAS##SECT"],"clues":{"OPUS":"Numbered work by a composer","MAY":"Month after April","PASTA":"Penne or rigatoni","OWE":"Be in debt to","TREES":"A forest is full of them","SAT":"Took a chair","WHISK":"Tool for beating eggs","ATE":"Had dinner","DYE":"Change the color of, as hair","RADII":"Lines from the center of a circle to its edge","PEN":"It writes in ink","TOTAL":"Whole amount","INK":"Pen filler","STORE":"Shop","GAS":"Neither solid nor liquid","SECT":"Small religious group","OPT":"Choose, with \"for\"","PIG":"Farm animal that oinks","PAR":"Expected score on a golf hole","ARENA":"Where a hockey team plays","USE":"Put to work","TANKS":"Homes for pet fish","STEWED":"Cooked slowly in liquid","ASH":"What a campfire leaves behind","ITS":"Belonging to it","IDIOTS":"Fools","MOSSY":"Covered in soft green growth, like a forest rock","TOE":"It can be stubbed","AWAKE":"Not sleeping","ARC":"Path of a thrown ball","YET":"So far","LET":"Allow"}},{"id":"c48d7fb5","n":9,"rows":["USES##FUN","GURU##APE","HEAR#WISE","###FAILED","#NEAREST#","CANCEL###","HIDE#DISC","EVE##ECHO","FED##DEEP"],"clues":{"USES":"Puts to work","FUN":"A good time","GURU":"Wise teacher","APE":"Gorilla or chimp","HEAR":"Pick up a sound","WISE":"Like an owl, in stories","FAILED":"Did not pass","NEAREST":"Closest","CANCEL":"Call off","HIDE":"Keep out of sight","DISC":"Frisbee shape","EVE":"Night before a holiday","ECHO":"Your voice coming back in a canyon","FED":"Gave food to","DEEP":"Far from shallow","UGH":"\"Yuck!\"","CHEF":"Head of a restaurant kitchen","SUE":"Take to court","NAIVE":"Too trusting","ERA":"Period of history","ENDED":"Finished","SURFACE":"Top of a table","ARE":"\"How ___ you?\"","WIELDED":"Held and used, as a sword","FAILS":"Does not pass","ICE":"Frozen water","UPSET":"Surprise win by the underdog","SHE":"That woman","NEED":"Must have","COP":"Police officer, informally"}}];
+const KEY = 'crossword.v1';
+const $ = id => document.getElementById(id);
+const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+// ---------- puzzles: numbering and entries are worked out from the grid rows ----------
+function prepare(p, index) {
+  const n = p.n, cells = p.rows.join('').split(''), entries = [], at = cells.map(() => ({}));
+  const blk = (r, c) => r < 0 || c < 0 || r >= n || c >= n || p.rows[r][c] === '#';
+  let num = 0; const nums = cells.map(() => 0);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (blk(r, c)) continue;
+    const sa = blk(r, c - 1) && !blk(r, c + 1), sd = blk(r - 1, c) && !blk(r + 1, c);
+    if (sa || sd) nums[r * n + c] = ++num;
+    for (const [dir, start, dr, dc] of [['A', sa, 0, 1], ['D', sd, 1, 0]]) {
+      if (!start) continue;
+      const list = []; for (let R = r, C = c; !blk(R, C); R += dr, C += dc) list.push(R * n + C);
+      const answer = list.map(i => cells[i]).join('');
+      entries.push({ dir, num, cells: list, answer, clue: p.clues[answer] || '' });
+    }
+  }
+  entries.sort((a, b) => a.dir === b.dir ? a.num - b.num : a.dir === 'A' ? -1 : 1);
+  entries.forEach((e, k) => e.cells.forEach(i => at[i][e.dir] = k));
+  return { id: p.id, index, n, cells, nums, entries, at, open: cells.filter(ch => ch !== '#').length };
+}
+const puzzles = PUZZLES.map(prepare);
+
+// ---------- saved state ----------
+let store = { v: 1, current: null, games: {} }, saveFailed = false;
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { saveFailed = true; }
+  if (!raw) return;
+  try {
+    const s = JSON.parse(raw);
+    if (s && typeof s === 'object' && s.games && typeof s.games === 'object') store = { v: 1, current: s.current || null, games: s.games };
+    else throw new Error('shape');
+  } catch (e) {
+    // keep a copy of a damaged save before anything is written over it
+    try { localStorage.setItem(KEY + '.damaged.' + Date.now(), raw); } catch (e2) {}
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); saveFailed = false; }
+  catch (e) { saveFailed = true; }
+  showNote();
+}
+function gameFor(pz) {
+  let g = store.games[pz.id];
+  const blank = pz.cells.map(ch => ch === '#' ? '#' : '.').join('');
+  if (!g || typeof g.letters !== 'string' || g.letters.length !== blank.length) g = store.games[pz.id] = { letters: blank, bad: [], shown: [], sec: 0, done: false, pos: null, dir: 'A' };
+  g.bad = Array.isArray(g.bad) ? g.bad : []; g.shown = Array.isArray(g.shown) ? g.shown : [];
+  return g;
+}
+
+// ---------- current play ----------
+let pz = null, g = null, sel = 0, dir = 'A', paused = false, note = '', menuOpen = false;
+const entry = () => pz.entries[pz.at[sel][dir]];
+const letter = i => g.letters[i] === '.' ? '' : g.letters[i];
+function setLetter(i, ch) { g.letters = g.letters.slice(0, i) + (ch || '.') + g.letters.slice(i + 1); g.bad = g.bad.filter(x => x !== i); }
+const filled = () => g.letters.split('').filter(ch => ch !== '.' && ch !== '#').length;
+const wrong = () => pz.cells.reduce((k, ch, i) => k + (ch !== '#' && letter(i) && letter(i) !== ch ? 1 : 0), 0);
+
+function open(index, keepMenu) {
+  pz = puzzles[index]; g = gameFor(pz); store.current = pz.id;
+  dir = g.dir === 'D' ? 'D' : 'A';
+  sel = Number.isInteger(g.pos) && pz.cells[g.pos] && pz.cells[g.pos] !== '#' ? g.pos : firstEmpty(pz.entries[0]) ?? pz.entries[0].cells[0];
+  if (pz.at[sel][dir] === undefined) dir = dir === 'A' ? 'D' : 'A';
+  paused = false; note = '';
+  buildBoard(); buildLists(); save(); render();
+  if (!keepMenu) closeMenu();
+  window.scrollTo(0, 0);
+}
+function firstEmpty(e) { const i = e.cells.find(c => !letter(c)); return i === undefined ? null : i; }
+
+function select(i, d) {
+  if (pz.cells[i] === '#') return;
+  if (d) dir = d; else if (i === sel) dir = dir === 'A' ? 'D' : 'A';
+  sel = i;
+  if (pz.at[sel][dir] === undefined) dir = dir === 'A' ? 'D' : 'A';
+  g.pos = sel; g.dir = dir; note = ''; save(); render();
+}
+function gotoEntry(k, preferEmpty = true) {
+  const e = pz.entries[k]; dir = e.dir;
+  sel = (preferEmpty ? firstEmpty(e) : null) ?? e.cells[0];
+  g.pos = sel; g.dir = dir; note = ''; save(); render();
+}
+function stepEntry(by) {
+  const total = pz.entries.length; let k = pz.at[sel][dir];
+  // skip entries that are already full, unless everything is
+  for (let t = 0; t < total; t++) { k = (k + by + total) % total; if (firstEmpty(pz.entries[k]) !== null) break; }
+  if (firstEmpty(pz.entries[k]) === null) k = (pz.at[sel][dir] + by + total) % total;
+  gotoEntry(k);
+}
+function type(ch) {
+  if (g.done || paused) return;
+  if (g.shown.includes(sel)) { advance(); return; }
+  setLetter(sel, ch); advance(); afterChange();
+}
+function advance() {
+  const e = entry(), p = e.cells.indexOf(sel);
+  const later = e.cells.slice(p + 1).find(c => !letter(c));
+  if (later !== undefined) sel = later;
+  else {
+    const earlier = e.cells.find(c => !letter(c));
+    if (earlier !== undefined) sel = earlier;
+    else if (filled() < pz.open) { // this word is full: on to the next one with a gap
+      const total = pz.entries.length; let k = pz.at[sel][dir];
+      for (let t = 0; t < total; t++) { k = (k + 1) % total; if (firstEmpty(pz.entries[k]) !== null) break; }
+      dir = pz.entries[k].dir; sel = firstEmpty(pz.entries[k]);
+    } else if (p < e.cells.length - 1) sel = e.cells[p + 1];
+  }
+}
+function erase() {
+  if (g.done || paused) return;
+  const e = entry(), p = e.cells.indexOf(sel);
+  if (letter(sel) && !g.shown.includes(sel)) setLetter(sel, '');
+  else if (p > 0) { sel = e.cells[p - 1]; if (!g.shown.includes(sel)) setLetter(sel, ''); }
+  afterChange();
+}
+function afterChange() {
+  g.pos = sel; g.dir = dir; note = '';
+  if (filled() === pz.open) {
+    const w = wrong();
+    if (!w) { g.done = true; g.bad = []; }
+    else note = w === 1 ? 'The grid is full, but 1 square is wrong.' : `The grid is full, but ${w} squares are wrong.`;
+  }
+  save(); render();
+}
+function move(dr, dc) {
+  const want = dc ? 'A' : 'D';
+  if (dir !== want && pz.at[sel][want] !== undefined) { dir = want; g.dir = dir; save(); render(); return; }
+  let r = Math.floor(sel / pz.n) + dr, c = sel % pz.n + dc;
+  while (r >= 0 && c >= 0 && r < pz.n && c < pz.n && pz.cells[r * pz.n + c] === '#') { r += dr; c += dc; }
+  if (r >= 0 && c >= 0 && r < pz.n && c < pz.n) select(r * pz.n + c, pz.at[r * pz.n + c][want] !== undefined ? want : undefined);
+}
+
+// ---------- help (all of it lives in the menu) ----------
+const acts = {
+  checkCell: () => check([sel]), checkWord: () => check(entry().cells), checkAll: () => check(pz.cells.map((_, i) => i)),
+  showCell: () => show([sel]), showWord: () => show(entry().cells), showAll: () => show(pz.cells.map((_, i) => i)),
+  clear: () => { g.letters = pz.cells.map(ch => ch === '#' ? '#' : '.').join(''); g.bad = []; g.shown = []; g.done = false; note = 'Cleared.'; }
+};
+function check(list) {
+  let bad = 0, seen = 0;
+  for (const i of list) { if (pz.cells[i] === '#' || !letter(i)) continue; seen++;
+    if (letter(i) !== pz.cells[i]) { bad++; if (!g.bad.includes(i)) g.bad.push(i); } }
+  note = !seen ? 'Nothing filled in there yet.' : !bad ? (seen === 1 ? 'That square is right.' : 'No mistakes there.') : bad === 1 ? '1 wrong square is marked.' : `${bad} wrong squares are marked.`;
+}
+function show(list) {
+  for (const i of list) { if (pz.cells[i] === '#') continue;
+    if (letter(i) !== pz.cells[i]) { setLetter(i, pz.cells[i]); if (!g.shown.includes(i)) g.shown.push(i); } }
+  note = '';
+  if (filled() === pz.open && !wrong()) g.done = true;
+}
+
+// ---------- drawing ----------
+function buildBoard() {
+  const b = $('board'); b.className = 'board n' + pz.n; b.style.gridTemplateColumns = `repeat(${pz.n}, 1fr)`; b.textContent = '';
+  pz.cells.forEach((ch, i) => {
+    const el = document.createElement(ch === '#' ? 'div' : 'button');
+    el.className = 'cell' + (ch === '#' ? ' block' : ''); el.dataset.i = i;
+    if (ch !== '#') { el.type = 'button'; el.innerHTML = (pz.nums[i] ? `<i>${pz.nums[i]}</i>` : '') + '<b></b>'; }
+    b.appendChild(el);
+  });
+}
+function buildLists() {
+  for (const d of ['A', 'D']) {
+    const ol = $('list' + d); ol.textContent = '';
+    pz.entries.forEach((e, k) => { if (e.dir !== d) return;
+      const li = document.createElement('li'), bt = document.createElement('button');
+      bt.type = 'button'; bt.dataset.k = k; bt.innerHTML = `<b>${e.num}</b><span></span>`; bt.lastChild.textContent = e.clue;
+      li.appendChild(bt); ol.appendChild(li); });
+  }
+}
+function showNote() {
+  const el = $('note'); if (!el) return;
+  el.textContent = saveFailed ? 'This device is not saving your progress right now.' : note;
+  el.classList.toggle('warn', saveFailed);
+}
+function render() {
+  const e = entry(), inWord = new Set(e.cells), bad = new Set(g.bad), shown = new Set(g.shown);
+  for (const el of $('board').children) {
+    const i = +el.dataset.i; if (pz.cells[i] === '#') continue;
+    el.className = 'cell' + (i === sel && !g.done ? ' sel' : inWord.has(i) && !g.done ? ' word' : '') + (bad.has(i) ? ' bad' : '') + (shown.has(i) ? ' shown' : '');
+    el.lastChild.textContent = letter(i);
+    el.setAttribute('aria-label', `Row ${Math.floor(i / pz.n) + 1}, column ${i % pz.n + 1}, ${letter(i) || 'empty'}`);
+  }
+  $('board').classList.toggle('paused', paused); $('cover').hidden = !paused;
+  $('clueNum').textContent = `${e.num} ${e.dir === 'A' ? 'Across' : 'Down'}`; $('clueLine').textContent = paused ? '' : e.clue;
+  $('pzLabel').textContent = `No. ${pz.index + 1}`;
+  $('timerBtn').textContent = fmt(g.sec); $('timerBtn').setAttribute('aria-label', g.done ? 'Time taken' : paused ? 'Resume' : 'Pause');
+  $('pad').hidden = g.done; $('result').hidden = !g.done; $('clueBar').hidden = g.done;
+  if (g.done) {
+    const helped = g.shown.length;
+    $('resultLine').textContent = `No. ${pz.index + 1} in ${fmt(g.sec)}` + (helped ? `, with ${helped} ${helped === 1 ? 'square' : 'squares'} revealed` : '');
+    const next = puzzles.find(p => !(store.games[p.id] && store.games[p.id].done));
+    $('nextPz').hidden = !next; if (next) $('nextPz').dataset.index = next.index;
+  }
+  const cur = pz.at[sel][dir];
+  for (const bt of document.querySelectorAll('.lists button')) { const k = +bt.dataset.k;
+    bt.className = (k === cur && !g.done ? 'cur' : '') + (firstEmpty(pz.entries[k]) === null ? ' full' : ''); }
+  showNote();
+}
+function renderMenu() {
+  const list = $('pzList'); list.textContent = '';
+  for (const p of puzzles) {
+    const s = store.games[p.id], n = s ? s.letters.split('').filter(ch => ch !== '.' && ch !== '#').length : 0;
+    const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.index = p.index;
+    bt.className = 'pz' + (p === pz ? ' cur' : '') + (s && s.done ? ' done' : '');
+    const status = s && s.done ? 'Solved ' + fmt(s.sec) : n ? Math.round(100 * n / p.open) + '% filled' : 'New';
+    bt.innerHTML = `<b>${p.index + 1}</b><small>${p.n}×${p.n} · ${status}</small>`;
+    list.appendChild(bt);
+  }
+  for (const bt of document.querySelectorAll('.tool')) { disarm(bt); bt.disabled = g.done && bt.dataset.act !== 'clear'; }
+}
+function openMenu() { menuOpen = true; renderMenu(); $('menu').hidden = false; }
+function closeMenu() { menuOpen = false; $('menu').hidden = true; }
+
+// a second tap is needed for anything that wipes or gives away the whole grid, and not sooner than 0.7s after the first
+function disarm(bt) { if (bt.dataset.label) { bt.textContent = bt.dataset.label; } bt.classList.remove('arm'); delete bt.dataset.armed; }
+function runTool(bt) {
+  const act = bt.dataset.act;
+  if (bt.dataset.confirm) {
+    if (!bt.dataset.armed) { bt.dataset.label = bt.textContent; bt.textContent = bt.dataset.confirm + ' Tap again'; bt.classList.add('arm'); bt.dataset.armed = Date.now();
+      setTimeout(() => { if (bt.dataset.armed) disarm(bt); }, 5000); return; }
+    if (Date.now() - bt.dataset.armed < 700) return;
+    disarm(bt);
+  }
+  acts[act](); save(); render(); closeMenu();
+}
+
+// ---------- keyboard ----------
+const BACK = '<svg viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5h13a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H8L1.5 9z"/><path d="m11.5 6 6 6m0-6-6 6"/></svg>';
+function buildPad() {
+  const pad = $('pad');
+  ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<'].forEach(row => {
+    const div = document.createElement('div'); div.className = 'padRow';
+    for (const ch of row) { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'key' + (ch === '<' ? ' wide' : '');
+      bt.dataset.key = ch; if (ch === '<') { bt.innerHTML = BACK; bt.setAttribute('aria-label', 'Delete'); } else bt.textContent = ch; div.appendChild(bt); }
+    pad.appendChild(div);
+  });
+  // pointerdown so fast two-thumb typing never drops a letter
+  pad.addEventListener('pointerdown', ev => { const bt = ev.target.closest('.key'); if (!bt) return; ev.preventDefault(); bt.dataset.key === '<' ? erase() : type(bt.dataset.key); });
+}
+
+// ---------- wiring ----------
+function start() {
+  load(); buildPad();
+  if (!puzzles.length) { $('note').textContent = 'No puzzles in this build.'; return; }
+  let index = puzzles.findIndex(p => p.id === store.current);
+  if (index < 0) index = Math.max(0, puzzles.findIndex(p => !(store.games[p.id] && store.games[p.id].done)));
+  open(index);
+  $('board').addEventListener('click', ev => { const el = ev.target.closest('button.cell'); if (el && !paused) select(+el.dataset.i); });
+  $('clueText').addEventListener('click', () => { if (pz.at[sel][dir === 'A' ? 'D' : 'A'] !== undefined) select(sel); });
+  $('prevBtn').addEventListener('click', () => stepEntry(-1));
+  $('nextBtn').addEventListener('click', () => stepEntry(1));
+  document.querySelector('.lists').addEventListener('click', ev => { const bt = ev.target.closest('button'); if (!bt) return; gotoEntry(+bt.dataset.k); window.scrollTo({ top: 0 }); });
+  $('menuBtn').addEventListener('click', openMenu);
+  $('closeMenu').addEventListener('click', closeMenu);
+  $('menu').addEventListener('click', ev => {
+    if (ev.target === $('menu')) return closeMenu();
+    const tool = ev.target.closest('.tool'); if (tool && !tool.disabled) return runTool(tool);
+    const p = ev.target.closest('.pz'); if (p) open(+p.dataset.index);
+  });
+  $('timerBtn').addEventListener('click', () => { if (!g.done) { paused = !paused; render(); } });
+  $('resumeBtn').addEventListener('click', () => { paused = false; render(); });
+  $('nextPz').addEventListener('click', () => open(+$('nextPz').dataset.index));
+  document.addEventListener('keydown', ev => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === 'Escape') { if (menuOpen) closeMenu(); return; }
+    if (menuOpen || paused) return;
+    const k = ev.key;
+    if (/^[a-zA-Z]$/.test(k)) type(k.toUpperCase());
+    else if (k === 'Backspace' || k === 'Delete') erase();
+    else if (k === 'ArrowLeft') move(0, -1); else if (k === 'ArrowRight') move(0, 1);
+    else if (k === 'ArrowUp') move(-1, 0); else if (k === 'ArrowDown') move(1, 0);
+    else if (k === ' ') select(sel);
+    else if (k === 'Tab' || k === 'Enter') stepEntry(ev.shiftKey ? -1 : 1);
+    else return;
+    ev.preventDefault();
+  });
+  // the clock only runs while the puzzle is on screen and being played
+  let ticks = 0;
+  setInterval(() => {
+    if (!g || g.done || paused || menuOpen || document.hidden) return;
+    g.sec++; $('timerBtn').textContent = fmt(g.sec);
+    if (++ticks % 5 === 0) save();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && g) save(); });
+  window.addEventListener('pagehide', () => { if (g) save(); });
+}
+window.__crossword = { puzzles, state: () => ({ id: pz.id, index: pz.index, sel, dir, paused, note, game: g, store }), open, type, erase, select };
+start();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel="manifest"]')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
