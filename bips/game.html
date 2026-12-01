@@ -1,0 +1,1467 @@
+<title>Bips</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root {
+  --bg: #a9b6cc;
+  --fg: #15254a;
+  --muted: #2f3b58;
+  --surface: #ffffff;
+  --line: #62718f;
+  --tile: #ffffff;
+  --tile-edge: #8493ae;
+  --pip: #15254a;
+  --tile-shadow: rgba(21, 37, 74, 0.26);
+  --accent: #2c58c4;
+  --accent-fg: #ffffff;
+  --alert: #c22537;
+  --alert-fg: #ffffff;
+  --none: #dfe4ec;
+  --cell-line: rgba(21, 37, 74, 0.14);
+  --r1: #c5dbf6; --r1s: #23579f;
+  --r2: #cbe6cc; --r2s: #286a3f;
+  --r3: #f5dfb0; --r3s: #7d5200;
+  --r4: #e3d0f0; --r4s: #6d3a98;
+  --r5: #bfe6e2; --r5s: #17666a;
+  --r6: #f3cfe1; --r6s: #942c69;
+  --badge-fg: #ffffff;
+  --quiet-bg: #ffffff;
+  --quiet-fg: #2f3b58;
+  --scrim: rgba(15, 25, 50, 0.42);
+  --target: #2c58c4;
+  --edge: #c3cddd;
+  --clear: rgba(0, 0, 0, 0);
+  --frame: #f6f8fc;
+  --frame-edge: #15254a;
+  --none-edge: #7f8ca6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #070d1e;
+    --fg: #e7ecf7;
+    --muted: #9eabc6;
+    --surface: #18264b;
+    --line: #3c4d7a;
+    --tile: #f4edde;
+    --tile-edge: #b9ab8b;
+    --pip: #14203d;
+    --tile-shadow: rgba(0, 0, 0, 0.55);
+    --accent: #93b4ff;
+    --accent-fg: #0d1730;
+    --alert: #ff7f8b;
+    --alert-fg: #2b0810;
+    --none: #2b3960;
+    --cell-line: rgba(231, 236, 247, 0.16);
+    --r1: #27497d; --r1s: #b4cff7;
+    --r2: #26593c; --r2s: #aee0bb;
+    --r3: #6b531f; --r3s: #f2d68f;
+    --r4: #4f3673; --r4s: #d8bcf1;
+    --r5: #1d5b5f; --r5s: #a6e0dc;
+    --r6: #6c2f56; --r6s: #f3b9da;
+    --badge-fg: #0d1730;
+    --quiet-bg: #18264b;
+    --quiet-fg: #b9c4dc;
+    --scrim: rgba(3, 7, 18, 0.6);
+    --target: #93b4ff;
+    --edge: #33436d;
+    --clear: rgba(0, 0, 0, 0);
+    --frame: #101b3a;
+    --frame-edge: #8fa3d6;
+    --none-edge: #6f80ab;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #070d1e;
+  --fg: #e7ecf7;
+  --muted: #9eabc6;
+  --surface: #18264b;
+  --line: #3c4d7a;
+  --tile: #f4edde;
+  --tile-edge: #b9ab8b;
+  --pip: #14203d;
+  --tile-shadow: rgba(0, 0, 0, 0.55);
+  --accent: #93b4ff;
+  --accent-fg: #0d1730;
+  --alert: #ff7f8b;
+  --alert-fg: #2b0810;
+  --none: #2b3960;
+  --cell-line: rgba(231, 236, 247, 0.16);
+  --r1: #27497d; --r1s: #b4cff7;
+  --r2: #26593c; --r2s: #aee0bb;
+  --r3: #6b531f; --r3s: #f2d68f;
+  --r4: #4f3673; --r4s: #d8bcf1;
+  --r5: #1d5b5f; --r5s: #a6e0dc;
+  --r6: #6c2f56; --r6s: #f3b9da;
+  --badge-fg: #0d1730;
+  --quiet-bg: #18264b;
+  --quiet-fg: #b9c4dc;
+  --scrim: rgba(3, 7, 18, 0.6);
+  --target: #93b4ff;
+  --edge: #33436d;
+  --clear: rgba(0, 0, 0, 0);
+  --frame: #101b3a;
+  --frame-edge: #8fa3d6;
+  --none-edge: #6f80ab;
+  color-scheme: dark;
+}
+
+html { height: 100%; box-sizing: border-box; }
+body {
+  margin: 0;
+  height: 100%;
+  touch-action: manipulation;
+  background: var(--bg);
+  color: var(--fg);
+  overscroll-behavior: none;
+}
+[hidden] { display: none !important; }
+
+.app {
+  box-sizing: border-box;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 8px 20px;
+  touch-action: manipulation;
+  font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: var(--clear);
+}
+.app *, .app *::before, .app *::after { box-sizing: border-box; }
+
+button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:disabled { color: var(--muted); opacity: 0.55; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+.top { display: flex; align-items: center; gap: 8px; flex: none; }
+.name {
+  flex: 1 1 auto; min-width: 0; margin: 0;
+  font-size: 17px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
+  display: flex; align-items: center; gap: 7px;
+}
+.mark { flex: none; display: inline-flex; gap: 2px; }
+.mark i {
+  width: 11px; height: 11px; border-radius: 3px; background: var(--tile);
+  border: 1px solid var(--tile-edge); position: relative; display: block;
+}
+.mark i::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px;
+  margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: var(--pip);
+}
+@media (max-width: 430px) { .mark { display: none; } .name { font-size: 16px; } }
+
+.sizes { flex: none; display: flex; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); padding: 2px; gap: 2px; }
+.sizes button { border: 0; background: none; border-radius: 9px; min-height: 40px; min-width: 44px; padding: 0 7px; font-size: 13.5px; color: var(--muted); }
+#menuBtn { flex: none; padding: 0 11px; }
+.sizes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+.play { flex: 1 1 auto; min-height: 0; position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.board, .tray { position: absolute; }
+.base, .base-edge { position: absolute; pointer-events: none; }
+.base { background: var(--frame); }
+.base-edge { background: var(--frame-edge); }
+.cell { position: absolute; background: var(--none); border: 0 solid var(--cell-line); --rs: var(--none-edge); }
+.cell.t1 { background: var(--r1); --rs: var(--r1s); } .cell.t2 { background: var(--r2); --rs: var(--r2s); } .cell.t3 { background: var(--r3); --rs: var(--r3s); }
+.cell.t4 { background: var(--r4); --rs: var(--r4s); } .cell.t5 { background: var(--r5); --rs: var(--r5s); } .cell.t6 { background: var(--r6); --rs: var(--r6s); }
+.cell.target { box-shadow: inset 0 0 0 3px var(--target); }
+.cell.bad { box-shadow: inset 0 0 0 4px var(--alert); }
+
+.slot { position: absolute; touch-action: none; cursor: grab; }
+.slot-shape { position: absolute; border-radius: 7px; border: 1.5px dashed var(--line); pointer-events: none; }
+.slot.full .slot-shape { visibility: hidden; }
+.tray.solved .slot { visibility: hidden; }
+
+.tile {
+  position: absolute; left: 0; top: 0; display: flex; z-index: 2;
+  background: var(--tile); border: 1px solid var(--tile-edge); border-radius: 10px;
+  box-shadow: 0 2px 0 var(--tile-edge), 0 4px 7px var(--tile-shadow);
+  touch-action: none; cursor: grab; --sp: 23%;
+  transition: transform 0.17s ease, width 0.17s ease, height 0.17s ease;
+}
+.tile.v { flex-direction: column; }
+.tile.small { border-radius: 7px; --sp: 23%; }
+.tile.small .pip { width: 21%; height: 21%; }
+.tile.dragging { z-index: 20; transition: none; cursor: grabbing; box-shadow: 0 2px 0 var(--tile-edge), 0 12px 18px var(--tile-shadow); }
+.half { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.face { position: relative; height: 100%; aspect-ratio: 1; flex: none; }
+.tile.v .face { height: auto; width: 100%; }
+/* each half's pips sit toward its outer end, clear of a rule badge on the seam */
+.half:first-child { justify-content: flex-start; } .half:last-child { justify-content: flex-end; }
+.tile.v .half:first-child { justify-content: center; align-items: flex-start; } .tile.v .half:last-child { justify-content: center; align-items: flex-end; }
+.half + .half { border-left: 1.5px solid var(--tile-edge); }
+.tile.v .half + .half { border-left: 0; border-top: 1.5px solid var(--tile-edge); }
+.pip {
+  position: absolute; width: 17%; height: 17%; border-radius: 50%;
+  background: var(--pip); transform: translate(-50%, -50%);
+}
+
+.badge {
+  position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none;
+  height: 18px; min-width: 26px; padding: 0 6px; border-radius: 9px;
+  font-size: 11.5px; line-height: 18px; font-weight: 700; text-align: center; white-space: nowrap;
+  color: var(--badge-fg); background: var(--fg);
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+.badge.t1 { background: var(--r1s); } .badge.t2 { background: var(--r2s); } .badge.t3 { background: var(--r3s); }
+.badge.t4 { background: var(--r4s); } .badge.t5 { background: var(--r5s); } .badge.t6 { background: var(--r6s); }
+.badge.ok { background: var(--quiet-bg); color: var(--quiet-fg); font-weight: 600; box-shadow: 0 0 0 1.5px var(--quiet-fg); }
+.badge.ok.t1 { --quiet-fg: var(--r1s); } .badge.ok.t2 { --quiet-fg: var(--r2s); } .badge.ok.t3 { --quiet-fg: var(--r3s); }
+.badge.ok.t4 { --quiet-fg: var(--r4s); } .badge.ok.t5 { --quiet-fg: var(--r5s); } .badge.ok.t6 { --quiet-fg: var(--r6s); }
+.badge.bad { background: var(--alert); color: var(--alert-fg); box-shadow: inset 0 0 0 2px var(--alert-fg), 0 0 0 1.5px var(--bg); }
+
+.win {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  text-align: center;
+}
+.win p { margin: 0; font-size: 17px; font-weight: 700; }
+.win button { min-height: 48px; padding: 0 28px; font-size: 16px; }
+
+.note { flex: none; margin: 0; font-size: 13px; line-height: 1.3; color: var(--fg); text-align: center; }
+.bar { flex: none; display: flex; align-items: center; gap: 12px; }
+.bar button { min-height: 48px; min-width: 112px; font-size: 16px; }
+.bar p { margin: 0; flex: 1; text-align: right; color: var(--muted); font-size: 14px; }
+
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 30; }
+.menu {
+  position: absolute; z-index: 31; top: 58px; right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; width: 210px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 10px 28px var(--tile-shadow);
+}
+.menu button { min-height: 48px; text-align: left; border-color: var(--surface); font-size: 16px; }
+.dialog {
+  position: absolute; z-index: 32; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(330px, calc(100% - 40px)); max-height: calc(100% - 40px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+  box-shadow: 0 14px 34px var(--tile-shadow);
+  -webkit-user-select: text; user-select: text;
+}
+.dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.dialog p { margin: 0 0 10px; }
+.dialog dl { margin: 0 0 12px; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.dialog dt { justify-self: start; }
+.dialog dd { margin: 0; }
+.dialog .key { display: inline-block; height: 20px; line-height: 20px; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--r1s); color: var(--badge-fg); white-space: nowrap; }
+.dialog .key.grey { background: var(--none); color: var(--fg); }
+.actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.actions button { min-height: 48px; font-size: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tile { transition: none; }
+}
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <h1 class="name"><span class="mark" aria-hidden="true"><i></i><i></i></span>Bips</h1>
+    <div class="sizes" role="group" aria-label="Puzzle size">
+      <button type="button" data-size="easy" aria-pressed="false">Easy</button>
+      <button type="button" data-size="medium" aria-pressed="false">Medium</button>
+      <button type="button" data-size="hard" aria-pressed="false">Hard</button>
+    </div>
+    <button type="button" id="menuBtn" aria-haspopup="true" aria-expanded="false">Menu</button>
+  </header>
+
+  <main class="play" id="play">
+    <div class="board" id="board" aria-label="Board"></div>
+    <div class="tray" id="tray" aria-label="Tray">
+      <div class="win" id="win" hidden>
+        <p id="winMsg"></p>
+        <button type="button" class="primary" id="nextBtn">Next puzzle</button>
+      </div>
+    </div>
+  </main>
+
+  <p class="note" id="saveNote" role="status" hidden>This phone isn't saving the game. Keep this page open to keep your place.</p>
+
+  <footer class="bar">
+    <button type="button" id="undoBtn" disabled>Undo</button>
+    <p id="progress" aria-live="polite"></p>
+  </footer>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="menu" id="menu" hidden>
+    <button type="button" id="newBtn">New puzzle</button>
+    <button type="button" id="clearBtn">Clear board</button>
+    <button type="button" id="helpBtn">How to play</button>
+  </div>
+
+  <div class="dialog" id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div class="actions">
+      <button type="button" class="primary" id="confirmYes"></button>
+      <button type="button" id="confirmNo">Keep playing</button>
+    </div>
+  </div>
+
+  <div class="dialog" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+    <h2 id="helpTitle">How to play</h2>
+    <p>Drag every domino from the tray onto the board. Tap a domino to turn it. Drag it back to the tray to take it off.</p>
+    <p>A coloured region can carry a rule about the pips inside it:</p>
+    <dl>
+      <dt><span class="key">= 7</span></dt><dd>the pips add up to exactly 7</dd>
+      <dt><span class="key">&gt; 4</span></dt><dd>the pips add up to more than 4</dd>
+      <dt><span class="key">&lt; 9</span></dt><dd>the pips add up to less than 9</dd>
+      <dt><span class="key">same</span></dt><dd>every cell shows the same number</dd>
+      <dt><span class="key">differ</span></dt><dd>every cell shows a different number</dd>
+      <dt><span class="key grey">grey</span></dt><dd>no rule, anything fits</dd>
+    </dl>
+    <p>Each puzzle has one answer. There is no timer.</p>
+    <div class="actions"><button type="button" class="primary" id="helpClose">Back to the puzzle</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- small helpers ---------- */
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function $(id) { return document.getElementById(id); }
+
+  /* pieces: weights for how many separate sections the board has;
+     nw: domino-count weights; boxes: outer box [rows, cols]; fill: share of the box the board aims to cover;
+     mix: region-size weights; none: weights for 0,1,2,3 no-rule cells; same/diff/ineq: share of ruled regions;
+     forced1/forced2: share of one- and two-cell totals pinned to blanks or sixes; within: chance a region swallows a whole domino */
+  var SIZES = {
+    easy:   { nw: [[3, 1], [4, 5], [5, 2], [6, 1]], boxes: [[3, 4], [4, 3], [4, 4]], fill: 0.5, hole: 0.12, pieces: [[1, 99], [2, 1]],
+              mix: [[1, 28], [2, 38], [3, 19], [4, 12], [5, 3]], none: [10, 35, 40, 15], same: 0.24, diff: 0.06, ineq: 0.22,
+              forced1: 0.15, forced2: 0.12, within: 0.35, tries: 5, cap: 6000, total: 150000 },
+    medium: { nw: [[5, 1], [6, 2], [7, 4], [8, 2], [9, 1]], boxes: [[4, 5], [5, 4], [5, 5]], fill: 0.56, hole: 0.25, pieces: [[1, 92], [2, 8]],
+              mix: [[1, 26], [2, 37], [3, 20], [4, 13], [5, 4]], none: [5, 25, 40, 30], same: 0.24, diff: 0.06, ineq: 0.22,
+              forced1: 0.15, forced2: 0.12, within: 0.35, tries: 5, cap: 6000, total: 300000 },
+    hard:   { nw: [[8, 1], [9, 2], [10, 4], [11, 2], [12, 1]], boxes: [[5, 6], [6, 5], [6, 6], [7, 5], [7, 6]], fill: 0.5, hole: 0.25, pieces: [[2, 55], [3, 45]],
+              mix: [[1, 25], [2, 36], [3, 20], [4, 13], [5, 5], [6, 2], [7, 1]], none: [5, 20, 40, 35], same: 0.24, diff: 0.06, ineq: 0.22,
+              forced1: 0.15, forced2: 0.12, within: 0.35, tries: 5, cap: 6000, total: 700000 }
+  };
+  var SIZE_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  var TYPE_CODE = { none: 0, sum: 1, same: 2, diff: 3, gt: 4, lt: 5 };
+
+  /* ---------- rules ---------- */
+  function ruleHolds(rule, vals) {
+    var s = 0, i;
+    for (i = 0; i < vals.length; i++) s += vals[i];
+    switch (rule.t) {
+      case 'sum': return s === rule.n;
+      case 'gt': return s > rule.n;
+      case 'lt': return s < rule.n;
+      case 'same': for (i = 1; i < vals.length; i++) if (vals[i] !== vals[0]) return false; return true;
+      case 'diff': return new Set(vals).size === vals.length;
+      default: return true;
+    }
+  }
+  function ruleText(rule) {
+    switch (rule.t) {
+      case 'sum': return '= ' + rule.n;
+      case 'gt': return '> ' + rule.n;
+      case 'lt': return '< ' + rule.n;
+      case 'same': return 'same';
+      case 'diff': return 'differ';
+      default: return '';
+    }
+  }
+  function ruleSpoken(rule) {
+    switch (rule.t) {
+      case 'sum': return 'total equals ' + rule.n;
+      case 'gt': return 'total more than ' + rule.n;
+      case 'lt': return 'total less than ' + rule.n;
+      case 'same': return 'all the same';
+      case 'diff': return 'all different';
+      default: return 'no rule';
+    }
+  }
+
+  /* ---------- solver: counts distinct fillings ---------- */
+  function solve(p, limit, cap) {
+    var n = p.cells.length, nd = p.dominoes.length, i, g;
+    var at = {};
+    for (i = 0; i < n; i++) at[p.cells[i][0] * 32 + p.cells[i][1]] = i;
+    var right = new Int16Array(n), down = new Int16Array(n), regOf = new Int16Array(n);
+    for (i = 0; i < n; i++) {
+      var r = p.cells[i][0], c = p.cells[i][1];
+      var a1 = at[r * 32 + c + 1], a2 = at[(r + 1) * 32 + c];
+      right[i] = a1 === undefined ? -1 : a1;
+      down[i] = a2 === undefined ? -1 : a2;
+    }
+    var nr = p.regions.length;
+    var rt = new Int8Array(nr), rn = new Int16Array(nr), rsize = new Int8Array(nr);
+    var rsum = new Int16Array(nr), rfill = new Int8Array(nr), rcnt = new Int8Array(nr * 7);
+    for (g = 0; g < nr; g++) {
+      var R = p.regions[g];
+      rt[g] = TYPE_CODE[R.rule.t] || 0; rn[g] = R.rule.n || 0; rsize[g] = R.cells.length;
+      for (i = 0; i < R.cells.length; i++) regOf[R.cells[i]] = g;
+    }
+    var da = new Int8Array(nd), db = new Int8Array(nd), used = new Int8Array(nd);
+    for (i = 0; i < nd; i++) { da[i] = p.dominoes[i][0]; db[i] = p.dominoes[i][1]; }
+    var val = new Int8Array(n).fill(-1);
+    var found = new Map(), nodes = 0, aborted = false, stack = [];
+
+    var nbr = new Int16Array(n * 4);
+    for (i = 0; i < n; i++) {
+      var r0 = p.cells[i][0], c0 = p.cells[i][1];
+      var up = r0 > 0 ? at[(r0 - 1) * 32 + c0] : undefined, lf = c0 > 0 ? at[r0 * 32 + c0 - 1] : undefined;
+      nbr[i * 4] = right[i]; nbr[i * 4 + 1] = down[i];
+      nbr[i * 4 + 2] = lf === undefined ? -1 : lf; nbr[i * 4 + 3] = up === undefined ? -1 : up;
+    }
+    /* how many halves of each pip value are still in the tray */
+    var hv = new Int8Array(7);
+    for (i = 0; i < nd; i++) { hv[da[i]]++; hv[db[i]]++; }
+    function lowSum(k) { var s = 0; for (var v = 0; v < 7 && k > 0; v++) { var t = hv[v] < k ? hv[v] : k; s += t * v; k -= t; } return s; }
+    function highSum(k) { var s = 0; for (var v = 6; v >= 0 && k > 0; v--) { var t = hv[v] < k ? hv[v] : k; s += t * v; k -= t; } return s; }
+
+    function put(i, v) {
+      var g = regOf[i], t = rt[g];
+      if (t) {
+        var s = rsum[g] + v, rem = rsize[g] - rfill[g] - 1, N = rn[g];
+        if (t === 1) { if (s > N || s + 6 * rem < N || (rem && (s + lowSum(rem) > N || s + highSum(rem) < N))) return false; }
+        else if (t === 2) { if (rfill[g] && !rcnt[g * 7 + v]) return false; }
+        else if (t === 3) { if (rcnt[g * 7 + v]) return false; }
+        else if (t === 4) { if (s + 6 * rem <= N || (rem && s + highSum(rem) <= N)) return false; }
+        else { if (s >= N || (rem && s + lowSum(rem) >= N)) return false; }
+      }
+      val[i] = v; rsum[g] += v; rfill[g]++; rcnt[g * 7 + v]++;
+      return true;
+    }
+    function unput(i) {
+      var g = regOf[i], v = val[i];
+      val[i] = -1; rsum[g] -= v; rfill[g]--; rcnt[g * 7 + v]--;
+    }
+    function rec(left) {
+      if (++nodes > cap) { aborted = true; return true; }
+      if (left === 0) {
+        var key = val.join('');
+        if (!found.has(key)) found.set(key, { fill: Array.from(val), tiling: stack.map(function (x) { return x.slice(); }) });
+        return found.size >= limit;
+      }
+      /* every unfinished region must still be reachable with the halves left in the tray */
+      var c, q, deg, g, sc, need;
+      for (g = 0; g < nr; g++) {
+        var rem = rsize[g] - rfill[g], t = rt[g];
+        if (!rem || !t) continue;
+        if (t === 1) {
+          need = rn[g] - rsum[g];
+          if (rem === 1) { if (need > 6 || !hv[need]) return false; }
+          else if (lowSum(rem) > need || highSum(rem) < need) return false;
+        } else if (t === 4) { if (rsum[g] + highSum(rem) <= rn[g]) return false; }
+        else if (t === 5) { if (rsum[g] + lowSum(rem) >= rn[g]) return false; }
+        else if (t === 2 && rfill[g]) { for (q = 0; q < 7; q++) if (rcnt[g * 7 + q]) break; if (hv[q] < rem) return false; }
+      }
+      /* take the most boxed-in empty cell; an empty cell with no empty neighbour ends the branch */
+      var i = -1, bestScore = 1e9;
+      for (c = 0; c < n; c++) {
+        if (val[c] >= 0) continue;
+        deg = 0;
+        for (q = 0; q < 4; q++) { var m = nbr[c * 4 + q]; if (m >= 0 && val[m] < 0) deg++; }
+        if (!deg) return false;
+        g = regOf[c];
+        sc = ((rt[g] === 1 || rt[g] === 2) && rfill[g] && rsize[g] - rfill[g] === 1 ? 0 : 40) + deg * 8 + (rt[g] ? rsize[g] - rfill[g] : 7);
+        if (sc < bestScore) { bestScore = sc; i = c; }
+      }
+      for (var pi = 0; pi < 4; pi++) {
+        var j = nbr[i * 4 + pi];
+        if (j < 0 || val[j] >= 0) continue;
+        for (var k = 0; k < nd; k++) {
+          if (used[k]) continue;
+          var a = da[k], b = db[k];
+          for (var f = 0; f < 2; f++) {
+            if (f && a === b) break;
+            var x = f ? b : a, y = f ? a : b;
+            if (!put(i, x)) continue;
+            if (put(j, y)) {
+              used[k] = 1; hv[a]--; hv[b]--;
+              stack.push(pi < 2 ? [k, i, j, x, y] : [k, j, i, y, x]);
+              if (rec(left - 2)) return true;
+              stack.pop(); used[k] = 0; hv[a]++; hv[b]++; unput(j);
+            }
+            unput(i);
+          }
+        }
+      }
+      return false;
+    }
+    if (n === nd * 2) rec(n);
+    return { count: found.size, aborted: aborted, nodes: nodes, sols: Array.from(found.values()) };
+  }
+
+  function countSolutions(p, limit) {
+    var res = solve(p, limit || 2, 20000000);
+    return res.aborted ? -1 : res.count;
+  }
+
+  /* ---------- generator ---------- */
+  var ALL_DOMINOES = [];
+  (function () { for (var a = 0; a <= 6; a++) for (var b = a; b <= 6; b++) ALL_DOMINOES.push([a, b]); })();
+
+  function pickWeighted(pairs) {
+    var total = 0, i;
+    for (i = 0; i < pairs.length; i++) total += pairs[i][1];
+    var x = Math.random() * total;
+    for (i = 0; i < pairs.length; i++) { x -= pairs[i][1]; if (x < 0) return pairs[i][0]; }
+    return pairs[pairs.length - 1][0];
+  }
+  var D4 = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
+  /* true when some empty cell of the grid cannot reach the outside */
+  function gridHasHole(grid, R, C) {
+    var W = C + 2, H = R + 2, seen = new Uint8Array(W * H), q = [0], reach = 0, filled = 0, i;
+    for (i = 0; i < R * C; i++) if (grid[i]) filled++;
+    seen[0] = 1;
+    while (q.length) {
+      var e = q.pop(), er = Math.floor(e / W), ec = e % W; reach++;
+      for (var d = 0; d < 4; d++) {
+        var r = er + D4[d][0], c = ec + D4[d][1];
+        if (r < 0 || r >= H || c < 0 || c >= W || seen[r * W + c]) continue;
+        if (r >= 1 && r <= R && c >= 1 && c <= C && grid[(r - 1) * C + c - 1]) continue;
+        seen[r * W + c] = 1; q.push(r * W + c);
+      }
+    }
+    return reach !== W * H - filled;
+  }
+
+  /* a ragged board of n dominoes inside an R by C box, in one piece or several separate ones, with or without a hole */
+  function growShape(n, R, C, wantHole, wantPieces) {
+    for (var tries = 0; tries < 400; tries++) {
+      var grid = new Uint8Array(R * C), pairs = [], ok = true;
+      var k = Math.max(1, wantPieces | 0), sizes = [], spare = n - 2 * k;
+      for (var si = 0; si < k; si++) sizes.push(k === 1 ? n : 2);
+      for (; k > 1 && spare > 0; spare--) sizes[rnd(k)]++;
+      sizes.sort(function (a, b) { return b - a; });
+      var inBox = function (r, c) { return r >= 0 && r < R && c >= 0 && c < C; };
+      var mark = 1;
+      var near1 = function (r, c) {
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+          var gv = inBox(r + dr, c + dc) ? grid[(r + dr) * C + c + dc] : 0;
+          if (gv && gv !== mark) return true;
+        }
+        return false;
+      };
+      var acrossGap = function (r, c) {
+        for (var d = 0; d < 4; d++) {
+          var r2 = r + 2 * D4[d][0], c2 = c + 2 * D4[d][1];
+          if (inBox(r2, c2) && grid[r2 * C + c2] && grid[r2 * C + c2] !== mark) return true;
+        }
+        return false;
+      };
+      for (var pi = 0; pi < sizes.length && ok; pi++) {
+        var count = 0; mark = pi + 1;
+        while (count < sizes[pi]) {
+          var cands = [];
+          for (var r = 0; r < R; r++) for (var c = 0; c < C; c++) {
+            if (grid[r * C + c] || (pi && near1(r, c))) continue;
+            var touching = false, d;
+            if (count) {
+              for (d = 0; d < 4; d++) {
+                var ar = r + D4[d][0], ac = c + D4[d][1];
+                if (inBox(ar, ac) && grid[ar * C + ac] === mark) touching = true;
+              }
+              if (!touching) continue;
+            }
+            for (d = 0; d < 4; d++) {
+              var r2 = r + D4[d][0], c2 = c + D4[d][1];
+              if (!inBox(r2, c2) || grid[r2 * C + c2] || (pi && near1(r2, c2))) continue;
+              if (!count && pi && !acrossGap(r, c) && !acrossGap(r2, c2)) continue;
+              cands.push([r, c, r2, c2]);
+            }
+          }
+          if (!cands.length) { ok = false; break; }
+          var pick = cands[rnd(cands.length)];
+          grid[pick[0] * C + pick[1]] = mark; grid[pick[2] * C + pick[3]] = mark;
+          pairs.push(pick); count++;
+        }
+      }
+      if (!ok) continue;
+      if (gridHasHole(grid, R, C) !== wantHole && tries < 330) continue;
+      var minR = 99, minC = 99;
+      pairs.forEach(function (q) { minR = Math.min(minR, q[0], q[2]); minC = Math.min(minC, q[1], q[3]); });
+      return pairs.map(function (q) { return [q[0] - minR, q[1] - minC, q[2] - minR, q[3] - minC]; });
+    }
+    return null;
+  }
+
+  function components(cellIdx, adj) {
+    var left = new Set(cellIdx), out = [];
+    left.forEach(function (s) {
+      if (!left.has(s)) return;
+      var comp = [], q = [s]; left.delete(s);
+      while (q.length) {
+        var x = q.pop(); comp.push(x);
+        adj[x].forEach(function (y) { if (left.has(y)) { left.delete(y); q.push(y); } });
+      }
+      comp.sort(function (a, b) { return a - b; });
+      out.push(comp);
+    });
+    return out;
+  }
+
+  function chance(x) { return Math.floor(x) + (Math.random() < x - Math.floor(x) ? 1 : 0); }
+
+  /* the make-up of one puzzle, fixed before any board is drawn: sizes of its regions and what kind of rule each carries.
+     Every try for this puzzle keeps to the same plan, so looking for a single answer cannot pull the mix off target. */
+  function makePlan(size, cfg, opts) {
+    var n = pickWeighted(cfg.nw), N = 2 * n, left = N, roles = [], i;
+    var box = pickWeighted(cfg.boxes.map(function (b) {
+      var f = N / (b[0] * b[1]);
+      return [b, f > 0.86 ? 0.0001 : Math.exp(-Math.pow((f - cfg.fill) / 0.08, 2))];
+    }));
+    while (left > 0) { var s = Math.min(left, pickWeighted(cfg.mix)); roles.push({ size: s, kind: 'sum' }); left -= s; }
+    roles.sort(function (a, b) { return b.size - a.size; });
+    var take = function (count, filter, weight, kind) {
+      for (var k = 0; k < count; k++) {
+        var pool = roles.filter(function (r) { return r.kind === 'sum' && filter(r); });
+        if (!pool.length) return;
+        pickWeighted(pool.map(function (r) { return [r, weight(r)]; })).kind = kind;
+      }
+    };
+    var one = function () { return 1; };
+    var noneCells = pickWeighted(cfg.none.map(function (w, k) { return [k, w]; }));
+    if (noneCells >= 2 && Math.random() < 0.3) { take(1, function (r) { return r.size === 2; }, one, 'none'); if (roles.some(function (r) { return r.kind === 'none'; })) noneCells -= 2; }
+    take(noneCells, function (r) { return r.size === 1; }, one, 'none');
+    var ruled = roles.filter(function (r) { return r.kind !== 'none'; }).length;
+    take(chance(cfg.same * ruled), function (r) { return r.size >= 2; }, function (r) { return [0, 0, 1, 3.5, 3.5, 2.5, 2][Math.min(r.size, 6)]; }, 'same');
+    take(chance(cfg.diff * ruled), function (r) { return r.size >= 2 && r.size <= 4; }, function (r) { return r.size === 2 ? 2 : 1; }, 'diff');
+    take(chance(cfg.ineq * ruled), function (r) { return r.size === 1; }, one, 'ineq');
+    roles.forEach(function (r) { if (r.kind === 'sum' && Math.random() < (r.size === 1 ? cfg.forced1 : r.size === 2 ? cfg.forced2 : 0)) r.kind = 'forced'; });
+    return {
+      n: n, N: N, box: box, roles: roles,
+      pieces: Math.max(1, Math.min(Math.floor(n / 2), opts && opts.pieces !== undefined ? (opts.pieces === true ? 2 : opts.pieces ? opts.pieces : 1) : pickWeighted(cfg.pieces))),
+      hole: opts && opts.hole !== undefined ? !!opts.hole : Math.random() < cfg.hole
+    };
+  }
+
+  /* one try at a plan: draw a board, tile it, carve the regions across the dominoes, deal the pips, count the answers */
+  function attemptGen(size, cfg, plan, pairs, trivial) {
+    var n = plan.n, N = plan.N, i;
+    var cells = [];
+    pairs.forEach(function (q) { cells.push([q[0], q[1]], [q[2], q[3]]); });
+    cells.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var at = {};
+    cells.forEach(function (rc, idx) { at[rc[0] * 32 + rc[1]] = idx; });
+    var rows = 0, cols = 0;
+    cells.forEach(function (rc) { rows = Math.max(rows, rc[0] + 1); cols = Math.max(cols, rc[1] + 1); });
+    var adj = cells.map(function (rc) {
+      var out = [];
+      D4.forEach(function (d) {
+        var x = at[(rc[0] + d[0]) * 32 + rc[1] + d[1]];
+        if (x !== undefined && rc[1] + d[1] >= 0) out.push(x);
+      });
+      return out;
+    });
+    var slot = pairs.map(function (q) { return [at[q[0] * 32 + q[1]], at[q[2] * 32 + q[3]]]; });
+    var partner = new Int16Array(N);
+    slot.forEach(function (s) { partner[s[0]] = s[1]; partner[s[1]] = s[0]; });
+    var byIdx = function (a, b) { return a - b; };
+
+    /* carve: big regions first, each grown to its exact size and preferring to cut across dominoes */
+    var owner = new Int16Array(N).fill(-1), regs = [];
+    var roles = trivial ? cells.map(function () { return { size: 1, kind: 'sum' }; }) : plan.roles;
+    for (var ri = 0; ri < roles.length; ri++) {
+      var want = roles[ri].size, reg = null;
+      var free = [];
+      for (i = 0; i < N; i++) if (owner[i] < 0) free.push(i);
+      if (!free.length) return null;
+      shuffle(free);
+      if (want === 1) reg = [free[0]];
+      for (var st = 0; st < free.length && st < 30 && !reg; st++) {
+        var grow = [free[st]], inReg = {};
+        inReg[free[st]] = 1;
+        while (grow.length < want) {
+          var cross = [], within = [];
+          grow.forEach(function (x) { adj[x].forEach(function (y) {
+            if (owner[y] >= 0 || inReg[y]) return;
+            (inReg[partner[y]] ? within : cross).push(y);
+          }); });
+          var pool = within.length && (Math.random() < cfg.within || !cross.length) ? within : cross;
+          if (!pool.length) break;
+          var y3 = pool[rnd(pool.length)]; inReg[y3] = 1; grow.push(y3);
+        }
+        if (grow.length === want) reg = grow;
+      }
+      if (!reg) return null;
+      reg.sort(byIdx);
+      reg.forEach(function (x) { owner[x] = ri; });
+      regs.push(reg);
+    }
+
+    /* deal the pips: all-equal and forced regions fix some halves, then distinct dominoes are drawn to fit */
+    var fixed = new Int8Array(N).fill(-1);
+    roles.forEach(function (role, g) {
+      if (role.kind !== 'same' && role.kind !== 'forced') return;
+      var v = role.kind === 'forced' ? (rnd(2) ? 6 : 0) : rnd(7);
+      regs[g].forEach(function (x) { fixed[x] = v; });
+    });
+    var pool2 = shuffle(ALL_DOMINOES.slice()), sol = new Array(N), doms = [], slotDom = [];
+    var order = slot.map(function (_, k) { return k; });
+    var tight = function (k) { return (fixed[slot[k][0]] >= 0 ? 1 : 0) + (fixed[slot[k][1]] >= 0 ? 1 : 0); };
+    order.sort(function (a, b) { return tight(b) - tight(a); });
+    for (i = 0; i < order.length; i++) {
+      var sA = slot[order[i]][0], sB = slot[order[i]][1], fa = fixed[sA], fb = fixed[sB], found = -1, flip = false;
+      for (var k = 0; k < pool2.length && found < 0; k++) {
+        var d0 = pool2[k][0], d1 = pool2[k][1];
+        var fwd = (fa < 0 || fa === d0) && (fb < 0 || fb === d1), back = (fa < 0 || fa === d1) && (fb < 0 || fb === d0);
+        if ((fwd || back) && !(d0 === d1 && (fa < 0 || fb < 0) && Math.random() < 0.85)) { found = k; flip = fwd && back ? rnd(2) === 1 : !fwd; }
+      }
+      if (found < 0) return null;
+      var dom = pool2.splice(found, 1)[0];
+      sol[sA] = flip ? dom[1] : dom[0]; sol[sB] = flip ? dom[0] : dom[1];
+      doms.push(dom); slotDom[order[i]] = [sol[sA], sol[sB]];
+    }
+    doms.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+
+    var kinds = roles.map(function (r) { return r.kind === 'forced' ? 'sum' : r.kind; });
+    var ineqN = {};
+    var distinct = function (rc) { return new Set(rc.map(function (x) { return sol[x]; })).size === rc.length; };
+    var ineqRule = function (x, avoid) {
+      var v = sol[x], wide = Math.random() < 0.08, less = v < 3 || (v === 3 && rnd(2) === 1), lo, hi;
+      if (avoid !== undefined) less = avoid > v;
+      var snug = Math.random() < 0.6;
+      if (less) { lo = v + 1; hi = avoid !== undefined ? avoid : (wide ? 5 : 4); if (lo < 2) lo = 2; if (hi < lo) hi = lo; if (hi > 6) hi = 6; return { t: 'lt', n: snug ? lo : lo + rnd(hi - lo + 1) }; }
+      hi = v - 1; lo = avoid !== undefined ? avoid : (wide ? 1 : 2); if (hi > 4) hi = 4; if (lo > hi) lo = hi;
+      return { t: 'gt', n: snug ? hi : lo + rnd(hi - lo + 1) };
+    };
+    var build = function () {
+      var out = [];
+      for (var g = 0; g < regs.length; g++) {
+        var rc = regs[g], kind = kinds[g], sum = 0, rule;
+        rc.forEach(function (x) { sum += sol[x]; });
+        if (kind === 'none') rule = { t: 'none' };
+        else if (kind === 'same') rule = { t: 'same' };
+        else if (kind === 'diff') rule = distinct(rc) ? { t: 'diff' } : null;
+        else if (kind === 'ineq') {
+          var key = rc[0];
+          if (!ineqN[key]) ineqN[key] = ineqRule(key);
+          rule = ineqN[key];
+          if ((rule.t === 'lt' && (rule.n > 6 || rule.n <= sol[key] || rule.n < 2)) || (rule.t === 'gt' && (rule.n < 0 || rule.n >= sol[key] || rule.n > 4))) rule = { t: 'sum', n: sum };
+        } else rule = { t: 'sum', n: sum };
+        if (!rule) return null;
+        out.push({ cells: rc.slice().sort(byIdx), rule: rule });
+      }
+      out.sort(function (a, b) { return a.cells[0] - b.cells[0]; });
+      return out;
+    };
+    var p = { id: '', size: size, rows: rows, cols: cols, cells: cells, regions: build(), dominoes: doms };
+    var insideCount = function () {
+      var own = new Int16Array(N), c = 0;
+      regs.forEach(function (rc, g) { rc.forEach(function (x) { own[x] = g; }); });
+      slot.forEach(function (s) { if (own[s[0]] === own[s[1]]) c++; });
+      return c;
+    };
+    if (trivial) return { puzzle: p, spent: 0, count: 1, inside: insideCount(), n: n };
+
+    /* start with every region except the all-equal ones carrying its exact total: the most the plan could ever say.
+       If that already has too many answers this carve and deal cannot work. Then hand out the plan's looser rules
+       (no rule, more/less than, all different) one at a time, each to the region of the right size that costs least. */
+    var spent = 0, bestOut = null, loose = null;
+    var wanted = [];
+    kinds.forEach(function (kd, g) { if (kd === 'none' || kd === 'ineq' || kd === 'diff') { wanted.push({ kind: kd, size: regs[g].length }); kinds[g] = 'sum'; } });
+    shuffle(wanted);
+    wanted.sort(function (a, b) { return b.size - a.size; });
+    var countNow = function () {
+      p.regions = build();
+      if (!p.regions) return 99;
+      var res = solve(p, 4, cfg.cap);
+      spent += res.nodes;
+      return res.aborted || res.count < 1 ? 99 : res.count;
+    };
+    var cur = countNow();
+    if (cur <= 3) {
+      for (var wi = 0; wi < wanted.length && cur <= 3; wi++) {
+        var role = wanted[wi], bestG = -1, bestC = 99, bestRule = null;
+        var cand = shuffle(regs.map(function (_, g) { return g; }).filter(function (g) {
+          return kinds[g] === 'sum' && regs[g].length === role.size && (role.kind !== 'diff' || distinct(regs[g]));
+        }));
+        for (var ci = 0; ci < cand.length && ci < cfg.tries; ci++) {
+          var g = cand[ci];
+          kinds[g] = role.kind;
+          if (role.kind === 'ineq') ineqN[regs[g][0]] = ineqRule(regs[g][0]);
+          var c2 = countNow();
+          if (c2 < bestC) { bestC = c2; bestG = g; bestRule = ineqN[regs[g][0]]; }
+          kinds[g] = 'sum';
+          if (c2 <= cur) break;
+        }
+        if (bestG < 0) { cur = 99; break; }
+        kinds[bestG] = role.kind;
+        if (role.kind === 'ineq') ineqN[regs[bestG][0]] = bestRule;
+        cur = bestC;
+      }
+      p.regions = build();
+      if (p.regions && cur <= 3) bestOut = { puzzle: p, count: cur, inside: insideCount(), n: n };
+      else if (p.regions && cur < 99) loose = { count: cur, regions: p.regions, dominoes: p.dominoes, sol: sol.slice() };
+    } else if (cur < 99) {
+      wanted.forEach(function (role) {
+        var cand = shuffle(regs.map(function (_, g) { return g; }).filter(function (g) { return kinds[g] === 'sum' && regs[g].length === role.size && (role.kind !== 'diff' || distinct(regs[g])); }));
+        if (cand.length) kinds[cand[0]] = role.kind;
+      });
+      p.regions = build();
+      if (p.regions) loose = { count: 50, regions: p.regions, dominoes: p.dominoes, sol: sol.slice() };
+    }
+    if (!bestOut) return { puzzle: null, spent: spent, loose: loose && { count: loose.count, sol: loose.sol, adj: adj, n: n, puzzle: { id: '', size: size, rows: rows, cols: cols, cells: cells, regions: loose.regions, dominoes: loose.dominoes } } };
+    bestOut.spent = spent;
+    return bestOut;
+  }
+
+  /* last resort when no try came within three answers: take the closest one and add the least information that gets it there */
+  function tighten(L, cfg) {
+    var p = L.puzzle, sol = L.sol, adj = L.adj, count = 99;
+    var sumOf = function (rc, fill) { var t = 0; rc.forEach(function (x) { t += fill[x]; }); return t; };
+    for (var iter = 0; iter < 60; iter++) {
+      var res = solve(p, 4, cfg.cap * 3);
+      if (res.aborted || res.count < 1) return null;
+      count = res.count;
+      if (count <= 3) break;
+      var alt = null;
+      res.sols.forEach(function (sv) { if (!alt && sv.fill.some(function (w, x) { return w !== sol[x]; })) alt = sv.fill; });
+      if (!alt) return null;
+      var differs = function (x) { return alt[x] !== sol[x]; };
+      var tells = shuffle(p.regions.filter(function (R) { return R.rule.t !== 'sum' && R.rule.t !== 'same' && R.cells.some(differs) && sumOf(R.cells, alt) !== sumOf(R.cells, sol); }));
+      if (tells.length) { tells[0].rule = { t: 'sum', n: sumOf(tells[0].cells, sol) }; continue; }
+      var big = shuffle(p.regions.filter(function (R) { return R.cells.length >= 2 && R.rule.t !== 'same' && R.cells.some(differs); }));
+      if (!big.length) big = shuffle(p.regions.filter(function (R) { return R.cells.length >= 2 && R.cells.some(differs); }));
+      if (!big.length) return null;
+      var dcs = big[0].cells.filter(differs), cutc = dcs[rnd(dcs.length)];
+      var rest = big[0].cells.filter(function (x) { return x !== cutc; }), keep = big[0].rule.t === 'same';
+      p.regions.splice(p.regions.indexOf(big[0]), 1);
+      p.regions.push({ cells: [cutc], rule: { t: 'sum', n: sol[cutc] } });
+      components(rest, adj).forEach(function (comp) { p.regions.push({ cells: comp, rule: keep && comp.length >= 2 ? { t: 'same' } : { t: 'sum', n: sumOf(comp, sol) } }); });
+    }
+    if (count > 3) return null;
+    p.regions.sort(function (a, b) { return a.cells[0] - b.cells[0]; });
+    var own = {}, inside = 0;
+    p.regions.forEach(function (R, g) { R.cells.forEach(function (x) { own[x] = g; }); });
+    return { puzzle: p, count: count, inside: inside, n: L.n, tightened: true };
+  }
+
+  var lastGen = { attempts: 0, spent: 0, solutions: 0, inside: 0, n: 0 };
+  function generate(size, opts) {
+    if (!SIZES[size]) size = 'easy';
+    var cfg = SIZES[size], best = null, spent = 0, attempt = 0, misses = 0, plan = null, board = null, spare = null;
+    for (; attempt < 3000 && spent < cfg.total; attempt++) {
+      if (!plan || (misses >= 60 && !best)) {
+        plan = makePlan(size, cfg, opts); misses = 0; spent += 400;
+        board = growShape(plan.n, plan.box[0], plan.box[1], plan.hole, plan.pieces);
+        if (!board && plan.pieces > 1) board = growShape(plan.n, 7, 6, false, plan.pieces);
+        if (!board && !(opts && (opts.hole !== undefined || opts.pieces !== undefined)) && cfg.pieces[0][0] === 1) board = growShape(plan.n, plan.box[0], plan.box[1], false, 1);
+        if (!board) { plan = null; continue; }
+      }
+      var a = attemptGen(size, cfg, plan, board, false);
+      spent += 120 + (a ? a.spent : 0);
+      if (a && !a.puzzle && a.loose && (!spare || a.loose.count < spare.count)) spare = a.loose;
+      if (!a || !a.puzzle) { misses++; continue; }
+      if (!best || a.count < best.count) best = a;
+      if (best.count === 1) break;
+    }
+    if (!best && spare) best = tighten(spare, cfg);
+    if (!best) {
+      plan = plan || makePlan(size, cfg, null);
+      board = board || growShape(plan.n, plan.box[0], plan.box[1], false, 1) || [[0, 0, 0, 1], [1, 0, 1, 1], [0, 2, 1, 2]];
+      plan.n = board.length; plan.N = 2 * board.length;
+      best = attemptGen(size, cfg, plan, board, true);
+    }
+    lastGen = { attempts: attempt + 1, spent: spent, solutions: best.count, inside: best.inside, n: best.n, tightened: !!best.tightened };
+    best.puzzle.id = makeId();
+    return best.puzzle;
+  }
+
+  function makeId() {
+    var s = '';
+    for (var i = 0; i < 10; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(rnd(36));
+    return s;
+  }
+
+  /* ---------- game state ---------- */
+  var KEY = 'bips.v1';
+  var S = { size: 'easy', puzzle: null, placed: [], trayO: [], hist: [] };
+  var store = {
+    get: function () { try { return window.localStorage.getItem(KEY); } catch (e) { return null; } },
+    set: function (v) { try { window.localStorage.setItem(KEY, v); return true; } catch (e) { return false; } }
+  };
+  function snapshot() {
+    return { v: 1, size: S.size, puzzle: S.puzzle, placed: S.placed, trayO: S.trayO, hist: S.hist };
+  }
+  function save() {
+    var ok = false;
+    try { ok = store.set(JSON.stringify(snapshot())); } catch (e) { ok = false; }
+    var note = $('saveNote');
+    if (note.hidden !== ok) note.hidden = ok;
+  }
+  function isInt(x, lo, hi) { return typeof x === 'number' && Math.floor(x) === x && x >= lo && x <= hi; }
+  /* returns a clean copy of a puzzle, or null when anything about it is off */
+  function cleanPuzzle(p) {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.cells) || !Array.isArray(p.regions) || !Array.isArray(p.dominoes)) return null;
+    var n = p.cells.length, i, last = -1, cells = [], doms = [], regions = [], seen = [];
+    if (n < 2 || n > 80 || n !== p.dominoes.length * 2) return null;
+    for (i = 0; i < n; i++) {
+      var rc = p.cells[i];
+      if (!Array.isArray(rc) || !isInt(rc[0], 0, 15) || !isInt(rc[1], 0, 15)) return null;
+      if (rc[0] * 32 + rc[1] <= last) return null;
+      last = rc[0] * 32 + rc[1]; cells.push([rc[0], rc[1]]);
+    }
+    for (i = 0; i < p.dominoes.length; i++) {
+      var d = p.dominoes[i];
+      if (!Array.isArray(d) || !isInt(d[0], 0, 6) || !isInt(d[1], 0, 6)) return null;
+      doms.push([d[0], d[1]]);
+    }
+    for (i = 0; i < p.regions.length; i++) {
+      var R = p.regions[i];
+      if (!R || !Array.isArray(R.cells) || !R.cells.length || !R.rule || typeof R.rule !== 'object') return null;
+      if (!Object.prototype.hasOwnProperty.call(TYPE_CODE, R.rule.t)) return null;
+      var rule = { t: R.rule.t };
+      if (rule.t === 'sum' || rule.t === 'gt' || rule.t === 'lt') { if (!isInt(R.rule.n, 0, 500)) return null; rule.n = R.rule.n; }
+      var rcells = [];
+      for (var k = 0; k < R.cells.length; k++) {
+        var x = R.cells[k];
+        if (!isInt(x, 0, n - 1) || seen[x]) return null;
+        seen[x] = 1; rcells.push(x);
+      }
+      rcells.sort(function (a, b) { return a - b; });
+      regions.push({ cells: rcells, rule: rule });
+    }
+    for (i = 0; i < n; i++) if (!seen[i]) return null;
+    var rows = 0, cols = 0;
+    cells.forEach(function (c) { rows = Math.max(rows, c[0] + 1); cols = Math.max(cols, c[1] + 1); });
+    return {
+      id: typeof p.id === 'string' && p.id ? p.id.slice(0, 40) : makeId(),
+      size: SIZES[p.size] ? p.size : doms.length <= 5 ? 'easy' : doms.length <= 9 ? 'medium' : 'hard',
+      rows: rows, cols: cols, cells: cells, regions: regions, dominoes: doms
+    };
+  }
+  function cleanPlaced(a, n) {
+    if (!Array.isArray(a) || a.length !== n) return null;
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var pl = a[i];
+      if (pl === null || pl === undefined) { out.push(null); continue; }
+      if (typeof pl !== 'object' || !isInt(pl.r, 0, 15) || !isInt(pl.c, 0, 15) || !isInt(pl.o, 0, 3)) return null;
+      out.push({ r: pl.r, c: pl.c, o: pl.o });
+    }
+    return out;
+  }
+  function cleanTray(a, n) {
+    if (!Array.isArray(a) || a.length !== n) return null;
+    for (var i = 0; i < n; i++) if (!isInt(a[i], 0, 3)) return null;
+    return a.slice();
+  }
+  /* takes a saved or handed-over state; returns true only when all of it is usable */
+  function loadState(d) {
+    var keepSize = S.size;
+    try {
+      if (!d || typeof d !== 'object') return false;
+      if (SIZES[d.size]) { S.size = d.size; keepSize = d.size; }
+      var p = cleanPuzzle(d.puzzle);
+      if (!p) return false;
+      var n = p.dominoes.length;
+      var placed = cleanPlaced(d.placed, n) || p.dominoes.map(function () { return null; });
+      var trayO = cleanTray(d.trayO, n) || p.dominoes.map(function () { return 0; });
+      var hist = [];
+      if (Array.isArray(d.hist)) {
+        var good = d.hist.slice(-200).every(function (h) {
+          if (typeof h !== 'string') return false;
+          try {
+            var v = JSON.parse(h);
+            return Array.isArray(v) && !!cleanPlaced(v[0], n) && !!cleanTray(v[1], n);
+          } catch (e) { return false; }
+        });
+        if (good) hist = d.hist.slice(-200);
+      }
+      S.puzzle = p; S.placed = p.dominoes.map(function () { return null; }); S.trayO = trayO; S.hist = hist;
+      index();
+      for (var i = 0; i < n; i++) {
+        var q = placed[i];
+        if (q && canPlace(i, q.r, q.c, q.o)) S.placed[i] = q;
+      }
+      evaluate();
+      return true;
+    } catch (e) {
+      S.puzzle = null; S.placed = []; S.trayO = []; S.hist = []; S.size = keepSize;
+      return false;
+    }
+  }
+  function restore() {
+    var raw = store.get(), d = null;
+    if (!raw) return false;
+    try { d = JSON.parse(raw); } catch (e) { return false; }
+    return loadState(d);
+  }
+
+  var IDX = { at: {}, regOf: [], tint: [] };
+  function index() {
+    var p = S.puzzle;
+    IDX.at = {};
+    p.cells.forEach(function (rc, i) { IDX.at[rc[0] * 32 + rc[1]] = i; });
+    IDX.regOf = new Array(p.cells.length);
+    p.regions.forEach(function (R, g) { R.cells.forEach(function (x) { IDX.regOf[x] = g; }); });
+    /* colour regions so neighbours differ */
+    var nr = p.regions.length, tint = new Array(nr).fill(0), usedCount = [0, 0, 0, 0, 0, 0, 0];
+    var seed = 0;
+    for (var k = 0; k < p.id.length; k++) seed = (seed * 31 + p.id.charCodeAt(k)) % 997;
+    p.regions.forEach(function (R, g) {
+      if (R.rule.t === 'none') return;
+      var taken = {};
+      R.cells.forEach(function (x) {
+        var rc = p.cells[x];
+        [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(function (d) {
+          var y = cellAt(rc[0] + d[0], rc[1] + d[1]);
+          if (y >= 0 && IDX.regOf[y] !== g) taken[tint[IDX.regOf[y]]] = 1;
+        });
+      });
+      var bestT = 0, bestN = 1e9;
+      for (var t = 1; t <= 6; t++) {
+        var tt = ((t + seed + g) % 6) + 1;
+        if (!taken[tt] && usedCount[tt] < bestN) { bestN = usedCount[tt]; bestT = tt; }
+      }
+      if (!bestT) bestT = (seed + g) % 6 + 1;
+      tint[g] = bestT; usedCount[bestT]++;
+    });
+    IDX.tint = tint;
+  }
+  function cellAt(r, c) {
+    if (r < 0 || c < 0 || c > 31) return -1;
+    var x = IDX.at[r * 32 + c];
+    return x === undefined ? -1 : x;
+  }
+  function footprint(r, c, o) {
+    return o % 2 === 0 ? [cellAt(r, c), cellAt(r, c + 1)] : [cellAt(r, c), cellAt(r + 1, c)];
+  }
+  function occupancy() {
+    var occ = new Array(S.puzzle.cells.length).fill(-1), val = new Array(S.puzzle.cells.length).fill(-1);
+    S.placed.forEach(function (pl, d) {
+      if (!pl) return;
+      var f = footprint(pl.r, pl.c, pl.o), dom = S.puzzle.dominoes[d];
+      occ[f[0]] = d; occ[f[1]] = d;
+      val[f[0]] = pl.o < 2 ? dom[0] : dom[1];
+      val[f[1]] = pl.o < 2 ? dom[1] : dom[0];
+    });
+    return { occ: occ, val: val };
+  }
+  function canPlace(d, r, c, o) {
+    var f = footprint(r, c, o);
+    if (f[0] < 0 || f[1] < 0) return false;
+    var occ = occupancy().occ;
+    return (occ[f[0]] < 0 || occ[f[0]] === d) && (occ[f[1]] < 0 || occ[f[1]] === d);
+  }
+  function evaluate() {
+    var o = occupancy(), status = [], allPlaced = S.placed.every(Boolean), bad = 0;
+    S.puzzle.regions.forEach(function (R) {
+      var vals = R.cells.map(function (x) { return o.val[x]; });
+      if (vals.some(function (v) { return v < 0; })) { status.push(''); return; }
+      if (ruleHolds(R.rule, vals)) status.push('ok'); else { status.push('bad'); bad++; }
+    });
+    return { status: status, allPlaced: allPlaced, bad: bad, solved: allPlaced && bad === 0, val: o.val };
+  }
+
+  /* ---------- moves: every change goes through here ---------- */
+  function pushHist() {
+    S.hist.push(JSON.stringify([S.placed, S.trayO]));
+    if (S.hist.length > 200) S.hist.shift();
+  }
+  function after() { save(); render(); }
+  function placeDomino(d, r, c, o) {
+    if (!(d >= 0 && d < S.placed.length) || !canPlace(d, r, c, o)) return false;
+    var cur = S.placed[d];
+    if (cur && cur.r === r && cur.c === c && cur.o === o) return true;
+    pushHist(); S.placed[d] = { r: r, c: c, o: o }; after();
+    return true;
+  }
+  function removeDomino(d) {
+    if (!S.placed[d]) return false;
+    pushHist(); S.trayO[d] = S.placed[d].o; S.placed[d] = null; after();
+    return true;
+  }
+  function rotateDomino(d) {
+    var pl = S.placed[d];
+    if (!pl) { pushHist(); S.trayO[d] = (S.trayO[d] + 1) % 4; after(); return true; }
+    var o1 = (pl.o + 1) % 4, r = pl.r, c = pl.c;
+    var cands = pl.o % 2 === 0 ? [[r, c], [r - 1, c], [r, c + 1], [r - 1, c + 1]] : [[r, c], [r, c - 1], [r + 1, c], [r + 1, c - 1]];
+    for (var i = 0; i < cands.length; i++) {
+      if (canPlace(d, cands[i][0], cands[i][1], o1)) return placeDomino(d, cands[i][0], cands[i][1], o1);
+    }
+    return placeDomino(d, r, c, (pl.o + 2) % 4);
+  }
+  function clearBoard() {
+    if (!S.placed.some(Boolean)) return;
+    pushHist();
+    S.placed = S.placed.map(function (pl, d) { if (pl) S.trayO[d] = pl.o; return null; });
+    after();
+  }
+  function undo() {
+    if (!S.hist.length) return;
+    try {
+      var h = JSON.parse(S.hist.pop()), n = S.puzzle.dominoes.length;
+      var placed = cleanPlaced(h[0], n), trayO = cleanTray(h[1], n);
+      if (placed && trayO) {
+        S.placed = S.puzzle.dominoes.map(function () { return null; }); S.trayO = trayO;
+        placed.forEach(function (q, d) { if (q && canPlace(d, q.r, q.c, q.o)) S.placed[d] = q; });
+      }
+    } catch (e) { S.hist = []; }
+    after();
+  }
+  function setPuzzle(p) {
+    S.puzzle = p;
+    S.placed = p.dominoes.map(function () { return null; });
+    S.trayO = p.dominoes.map(function () { return 0; });
+    S.hist = [];
+    index(); save(); build();
+  }
+  function startNew(size) {
+    S.size = SIZES[size] ? size : 'easy';
+    setPuzzle(generate(S.size));
+  }
+
+  /* ---------- drawing ---------- */
+  var play = $('play'), boardEl = $('board'), trayEl = $('tray'), winEl = $('win');
+  var L = null, tiles = [], slots = [], cellEls = [], badgeEls = [], baseEls = [], faceCache = [];
+  var PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 3, 6, 2, 5, 8]];
+
+  function halfHTML(v) {
+    return '<span class="half"><span class="face">' + PIPS[v].map(function (i) {
+      return '<i class="pip" style="left:calc(50% + ' + (i % 3 - 1) + ' * var(--sp));top:calc(50% + ' + (Math.floor(i / 3) - 1) + ' * var(--sp))"></i>';
+    }).join('') + '</span></span>';
+  }
+  function setFaces(d, o) {
+    if (faceCache[d] === o) return;
+    faceCache[d] = o;
+    var dom = S.puzzle.dominoes[d], el = tiles[d];
+    el.innerHTML = o < 2 ? halfHTML(dom[0]) + halfHTML(dom[1]) : halfHTML(dom[1]) + halfHTML(dom[0]);
+    el.classList.toggle('v', o % 2 === 1);
+  }
+
+  function build() {
+    tiles.forEach(function (el) { el.remove(); });
+    slots.forEach(function (el) { el.remove(); });
+    tiles = []; slots = []; faceCache = [];
+    S.puzzle.dominoes.forEach(function (dom, d) {
+      var slot = document.createElement('div');
+      slot.className = 'slot'; slot.dataset.d = d;
+      slot.innerHTML = '<span class="slot-shape"></span>';
+      slot.addEventListener('pointerdown', function (e) { if (!S.placed[d]) down(e, d); });
+      trayEl.appendChild(slot); slots.push(slot);
+      var el = document.createElement('div');
+      el.className = 'tile'; el.dataset.d = d;
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', 'Domino ' + dom[0] + ' and ' + dom[1]);
+      el.addEventListener('pointerdown', function (e) { down(e, d); });
+      play.appendChild(el); tiles.push(el);
+    });
+    document.querySelectorAll('.sizes button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.size === S.size ? 'true' : 'false');
+    });
+    L = null;
+    layout();
+  }
+
+  function layout() {
+    var W = play.clientWidth, H = play.clientHeight, p = S.puzzle;
+    if (!p || W < 80 || H < 120) return;
+    var n = p.dominoes.length, g = 6, top = 5, mid = 5, best = null, pad = 7;
+    for (var rws = 1; rws <= 4 && rws <= n; rws++) {
+      var k = Math.ceil(n / rws);
+      var fit = Math.min(72, Math.floor((W - (k - 1) * g) / k));
+      [60, 64, 68, 72, fit].forEach(function (s) {
+        if (s > fit) return;
+        var th = Math.max(104, rws * s + (rws - 1) * g);
+        var bh = H - th - top - mid;
+        var cell = Math.floor(Math.min(78, (W - 2 * pad) / p.cols, (bh - 2 * pad) / p.rows));
+        var score = (s >= 60 ? 0 : -1000) + (cell >= 40 ? 0 : -500) + cell + 0.3 * s;
+        if (!best || score > best.score) best = { score: score, rws: rws, k: k, s: s, th: th, bh: bh, cell: cell };
+      });
+    }
+    var cell2 = Math.max(16, best.cell), bw = p.cols * cell2, bhh = p.rows * cell2;
+    L = {
+      cell: cell2, s: best.s,
+      bx: Math.floor((W - bw) / 2), by: top + pad + Math.max(0, Math.floor((best.bh - 2 * pad - bhh) / 2)),
+      trayTop: H - best.th, slots: []
+    };
+    boardEl.style.cssText = 'left:' + L.bx + 'px;top:' + L.by + 'px;width:' + bw + 'px;height:' + bhh + 'px';
+    trayEl.style.cssText = 'left:0;top:' + L.trayTop + 'px;width:' + W + 'px;height:' + best.th + 'px';
+    var contentH = best.rws * best.s + (best.rws - 1) * g, y0 = Math.floor((best.th - contentH) / 2);
+    for (var d = 0; d < n; d++) {
+      var row = Math.floor(d / best.k), inRow = Math.min(best.k, n - row * best.k), col = d - row * best.k;
+      var x0 = Math.floor((W - (inRow * best.s + (inRow - 1) * g)) / 2);
+      var sx = x0 + col * (best.s + g), sy = y0 + row * (best.s + g);
+      L.slots.push({ x: sx, y: L.trayTop + sy });
+      slots[d].style.cssText = 'left:' + sx + 'px;top:' + sy + 'px;width:' + best.s + 'px;height:' + best.s + 'px';
+    }
+
+    /* cells */
+    cellEls.forEach(function (el) { el.remove(); });
+    badgeEls.forEach(function (el) { if (el) el.remove(); });
+    baseEls.forEach(function (el) { el.remove(); });
+    cellEls = []; badgeEls = []; baseEls = [];
+    /* the frame: every section of the board sits on its own bordered base, so the puzzle's outline is plain to see */
+    [['base-edge', pad], ['base', pad - 2]].forEach(function (layer) {
+      p.cells.forEach(function (rc) {
+        var el = document.createElement('div'), o = layer[1];
+        var out = [[-1, 0], [0, 1], [1, 0], [0, -1]].map(function (dd) { return cellAt(rc[0] + dd[0], rc[1] + dd[1]) < 0; });
+        var rads = [out[0] && out[3], out[0] && out[1], out[2] && out[1], out[2] && out[3]].map(function (on) { return on ? (o + 5) + 'px' : '0'; }).join(' ');
+        el.className = layer[0];
+        el.style.cssText = 'left:' + (rc[1] * cell2 - o) + 'px;top:' + (rc[0] * cell2 - o) + 'px;width:' + (cell2 + 2 * o) + 'px;height:' + (cell2 + 2 * o) + 'px;border-radius:' + rads;
+        boardEl.appendChild(el); baseEls.push(el);
+      });
+    });
+    var group = function (x) { var gg = IDX.regOf[x]; return p.regions[gg].rule.t === 'none' ? -1 : gg; };
+    p.cells.forEach(function (rc, x) {
+      var el = document.createElement('div'), gx = group(x), gap = 1, rad = 6;
+      var edge = [[-1, 0], [0, 1], [1, 0], [0, -1]].map(function (dd) {
+        var y = cellAt(rc[0] + dd[0], rc[1] + dd[1]);
+        return y < 0 || group(y) !== gx;
+      });
+      var t = edge[0] ? gap : 0, r = edge[1] ? gap : 0, b = edge[2] ? gap : 0, l = edge[3] ? gap : 0;
+      el.className = 'cell' + (IDX.tint[IDX.regOf[x]] ? ' t' + IDX.tint[IDX.regOf[x]] : '');
+      el.style.left = (rc[1] * cell2 + l) + 'px'; el.style.top = (rc[0] * cell2 + t) + 'px';
+      el.style.width = (cell2 - l - r) + 'px'; el.style.height = (cell2 - t - b) + 'px';
+      var bw2 = gx < 0 ? 1.5 : 2;
+      el.style.borderWidth = [edge[0] ? bw2 : 0, edge[1] ? bw2 : 1, edge[2] ? bw2 : 1, edge[3] ? bw2 : 0].map(function (w) { return w + 'px'; }).join(' ');
+      el.style.borderColor = edge.map(function (on) { return on ? 'var(--rs)' : 'var(--cell-line)'; }).join(' ');
+      if (gx < 0) el.style.borderStyle = edge.map(function (on) { return on ? 'dashed' : 'solid'; }).join(' ');
+      el.style.borderRadius = [edge[0] && edge[3], edge[0] && edge[1], edge[2] && edge[1], edge[2] && edge[3]]
+        .map(function (on) { return on ? rad + 'px' : '0'; }).join(' ');
+      boardEl.appendChild(el); cellEls.push(el);
+    });
+    p.regions.forEach(function (R, gi) {
+      if (R.rule.t === 'none') { badgeEls.push(null); return; }
+      var el = document.createElement('div'), rc = p.cells[R.cells[0]];
+      el.className = 'badge t' + IDX.tint[gi];
+      el.dataset.region = gi;
+      el.textContent = ruleText(R.rule);
+      el.dataset.x = L.bx + rc[1] * cell2 + cell2 / 2; el.dataset.y = L.by + rc[0] * cell2;
+      el.style.transform = 'translate(' + el.dataset.x + 'px,' + el.dataset.y + 'px) translate(-50%,-50%)';
+      play.appendChild(el); badgeEls.push(el);
+    });
+    render();
+  }
+
+  function tileBox(d, inTray) {
+    var pl = inTray ? null : S.placed[d], inset = 5;
+    if (pl) {
+      var hz = pl.o % 2 === 0;
+      return { x: L.bx + pl.c * L.cell + inset, y: L.by + pl.r * L.cell + inset,
+        w: (hz ? 2 : 1) * L.cell - 2 * inset, h: (hz ? 1 : 2) * L.cell - 2 * inset, small: false };
+    }
+    var long = L.s - 4, short = Math.round(long / 2), hz2 = S.trayO[d] % 2 === 0, sl = L.slots[d];
+    var w = hz2 ? long : short, h = hz2 ? short : long;
+    return { x: sl.x + (L.s - w) / 2, y: sl.y + (L.s - h) / 2, w: w, h: h, small: true };
+  }
+  function applyBox(el, b) {
+    el.style.width = b.w + 'px'; el.style.height = b.h + 'px';
+    el.style.transform = 'translate(' + b.x + 'px,' + b.y + 'px)';
+    el.classList.toggle('small', !!b.small);
+  }
+
+  var WIN_LINES = ['Solved. Nicely done, you two.', 'Solved, together.', 'Every rule holds. Lovely work.', 'All in place. Well played, both of you.'];
+  function render() {
+    if (!L) return;
+    var ev = evaluate(), p = S.puzzle, placedN = 0;
+    tiles.forEach(function (el, d) {
+      var pl = S.placed[d];
+      if (pl) placedN++;
+      setFaces(d, pl ? pl.o : S.trayO[d]);
+      slots[d].classList.toggle('full', !pl);
+      var tb = tileBox(d, true), sh = slots[d].firstChild;
+      sh.style.left = (tb.x - L.slots[d].x) + 'px'; sh.style.top = (tb.y - L.slots[d].y) + 'px';
+      sh.style.width = tb.w + 'px'; sh.style.height = tb.h + 'px';
+      if (G && G.drag && G.d === d) return;
+      applyBox(el, tileBox(d));
+    });
+    p.regions.forEach(function (R, gi) {
+      var st = ev.status[gi], b = badgeEls[gi];
+      if (b) {
+        b.classList.toggle('ok', st === 'ok'); b.classList.toggle('bad', st === 'bad');
+        b.setAttribute('aria-label', ruleSpoken(R.rule) + (st === 'ok' ? ', holds' : st === 'bad' ? ', broken' : ''));
+      }
+      R.cells.forEach(function (x) { cellEls[x].classList.toggle('bad', st === 'bad'); });
+    });
+    $('undoBtn').disabled = !S.hist.length;
+    var n = p.dominoes.length;
+    $('progress').textContent = ev.solved ? 'Solved' :
+      ev.allPlaced ? (ev.bad === 1 ? 'All placed, one rule is broken' : 'All placed, ' + ev.bad + ' rules are broken') :
+      placedN + ' of ' + n + ' placed';
+    var seed = 0;
+    for (var k = 0; k < p.id.length; k++) seed += p.id.charCodeAt(k);
+    $('winMsg').textContent = WIN_LINES[seed % WIN_LINES.length];
+    winEl.hidden = !ev.solved;
+    trayEl.classList.toggle('solved', ev.solved);
+  }
+
+  /* ---------- pointer input ---------- */
+  var G = null;
+  function overlayOpen() { return !$('scrim').hidden; }
+  function touchLift() { return L ? Math.round(L.cell * 0.8) : 0; }
+  function down(e, d) {
+    if (G || overlayOpen() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    G = { d: d, id: e.pointerId, x0: e.clientX, y0: e.clientY, drag: false, touch: e.pointerType !== 'mouse', hit: null };
+  }
+  function dragInfo(e) {
+    var rect = play.getBoundingClientRect(), d = G.d;
+    var o = S.placed[d] ? S.placed[d].o : S.trayO[d], hz = o % 2 === 0;
+    var w = (hz ? 2 : 1) * L.cell, h = (hz ? 1 : 2) * L.cell;
+    var cx = e.clientX - rect.left, cy = e.clientY - rect.top - (G.touch ? touchLift() : 0);
+    var left = cx - w / 2, top = cy - h / 2;
+    var c = Math.round((left - L.bx) / L.cell), r = Math.round((top - L.by) / L.cell);
+    return { o: o, left: left, top: top, w: w, h: h, r: r, c: c, cy: cy, ok: canPlace(d, r, c, o) };
+  }
+  function clearTargets() { cellEls.forEach(function (el) { el.classList.remove('target'); }); }
+  window.addEventListener('pointermove', function (e) {
+    if (!G || e.pointerId !== G.id || !L) return;
+    if (!G.drag) {
+      var dx = e.clientX - G.x0, dy = e.clientY - G.y0;
+      if (dx * dx + dy * dy < (G.touch ? 100 : 36)) return;
+      G.drag = true; tiles[G.d].classList.add('dragging');
+    }
+    e.preventDefault();
+    var info = dragInfo(e);
+    G.hit = info;
+    applyBox(tiles[G.d], { x: info.left + 5, y: info.top + 5, w: info.w - 10, h: info.h - 10, small: false });
+    clearTargets();
+    if (info.ok) footprint(info.r, info.c, info.o).forEach(function (x) { cellEls[x].classList.add('target'); });
+  }, { passive: false });
+  function finish(e, cancelled) {
+    if (!G || e.pointerId !== G.id) return;
+    var g = G; G = null;
+    clearTargets();
+    tiles[g.d].classList.remove('dragging');
+    if (cancelled) { render(); return; }
+    if (!g.drag) { rotateDomino(g.d); return; }
+    var info = g.hit;
+    if (info && info.ok) { if (!placeDomino(g.d, info.r, info.c, info.o)) render(); else render(); return; }
+    if (info && S.placed[g.d] && info.cy >= L.trayTop - 4) { removeDomino(g.d); return; }
+    render();
+  }
+  window.addEventListener('pointerup', function (e) { finish(e, false); });
+  window.addEventListener('pointercancel', function (e) { finish(e, true); });
+  play.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ---------- menu and confirmations ---------- */
+  var pendingYes = null, lastFocus = null;
+  function closeOverlays() {
+    $('scrim').hidden = true; $('menu').hidden = true; $('confirm').hidden = true; $('help').hidden = true;
+    $('menuBtn').setAttribute('aria-expanded', 'false');
+    pendingYes = null;
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    lastFocus = null;
+  }
+  function openMenu() {
+    lastFocus = $('menuBtn');
+    $('scrim').hidden = false; $('menu').hidden = false;
+    $('menuBtn').setAttribute('aria-expanded', 'true');
+    $('clearBtn').disabled = !S.placed.some(Boolean);
+  }
+  function ask(title, text, yesLabel, onYes) {
+    var keep = lastFocus;
+    closeOverlays();
+    lastFocus = keep || document.activeElement;
+    $('confirmTitle').textContent = title; $('confirmText').textContent = text; $('confirmYes').textContent = yesLabel;
+    pendingYes = onYes;
+    $('scrim').hidden = false; $('confirm').hidden = false;
+    try { $('confirmNo').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+  function requestNew(size) {
+    var inProgress = S.placed.some(Boolean) && !evaluate().solved;
+    if (!inProgress) { closeOverlays(); startNew(size); return; }
+    ask('Start a new ' + SIZE_NAMES[size] + ' puzzle?', 'This puzzle and the dominoes you have placed will be replaced.', 'Start new puzzle',
+      function () { startNew(size); });
+  }
+  $('menuBtn').addEventListener('click', function () { if ($('menu').hidden) openMenu(); else closeOverlays(); });
+  $('scrim').addEventListener('click', closeOverlays);
+  $('newBtn').addEventListener('click', function () { requestNew(S.size); });
+  $('clearBtn').addEventListener('click', function () {
+    ask('Clear the board?', 'Every placed domino goes back to the tray.', 'Clear board', clearBoard);
+  });
+  $('helpBtn').addEventListener('click', function () {
+    var keep = lastFocus; closeOverlays(); lastFocus = keep;
+    $('scrim').hidden = false; $('help').hidden = false;
+    try { $('helpClose').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  });
+  $('helpClose').addEventListener('click', closeOverlays);
+  $('confirmNo').addEventListener('click', closeOverlays);
+  $('confirmYes').addEventListener('click', function () { var f = pendingYes; closeOverlays(); if (f) f(); });
+  $('undoBtn').addEventListener('click', undo);
+  $('nextBtn').addEventListener('click', function () { startNew(S.size); });
+  document.querySelectorAll('.sizes button').forEach(function (b) {
+    b.addEventListener('click', function () { if (b.dataset.size !== S.size) requestNew(b.dataset.size); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlayOpen()) closeOverlays(); });
+
+  /* ---------- start ---------- */
+  var started = false;
+  function start(data) {
+    if (started) return;
+    started = true;
+    var fromHost = !!(data && typeof data === 'object' && data.puzzle) && loadState(data);
+    if (fromHost || restore()) {
+      try { build(); save(); } catch (e) { startNew(S.size); }
+    } else {
+      startNew(S.size);
+    }
+    window.addEventListener('resize', layout);
+    if (window.ResizeObserver) new ResizeObserver(function () { layout(); }).observe(play);
+  }
+  /* host update hook: hand the game over when the page is republished; nothing happens without a host */
+  try { window.claude?.hot?.snapshot(function () { return JSON.parse(JSON.stringify(snapshot())); }); } catch (e) { /* no host */ }
+  var booted = false;
+  try {
+    if (window.claude?.hot?.ready) { window.claude.hot.ready(start); booted = true; }
+  } catch (e) { booted = false; }
+  if (!booted) start(window.claude?.hot?.data ?? {});
+
+  /* ---------- test hooks ---------- */
+  function solutionFor(p) {
+    var res = solve(p, 1, 20000000);
+    if (!res.sols.length) return null;
+    return res.sols[0].tiling.map(function (t) {
+      var d = t[0], i = t[1], j = t[2], x = t[3], dom = p.dominoes[d];
+      var hz = p.cells[j][0] === p.cells[i][0], first = x === dom[0];
+      return { d: d, r: p.cells[i][0], c: p.cells[i][1], o: hz ? (first ? 0 : 2) : (first ? 1 : 3) };
+    });
+  }
+  window.__bips = {
+    generate: generate,
+    countSolutions: countSolutions,
+    getState: function () {
+      var ev = evaluate(), p = S.puzzle;
+      return {
+        size: S.size, puzzleId: p.id, puzzle: JSON.parse(JSON.stringify(p)),
+        placed: S.placed.map(function (pl) { return pl ? { r: pl.r, c: pl.c, o: pl.o } : null; }),
+        trayO: S.trayO.slice(), values: ev.val.slice(), regionStatus: ev.status.slice(),
+        allPlaced: ev.allPlaced, solved: ev.solved, canUndo: S.hist.length > 0,
+        cell: L ? L.cell : 0, boardX: L ? L.bx : 0, boardY: L ? L.by : 0, touchLift: touchLift()
+      };
+    },
+    loadPuzzle: function (p) { var c = cleanPuzzle(p); if (!c) return false; closeOverlays(); setPuzzle(c); return true; },
+    lastGen: function () { return lastGen; },
+    solveCurrentForTest: function () {
+      var sol = solutionFor(S.puzzle);
+      if (!sol) return false;
+      clearBoard();
+      return sol.every(function (m) { return placeDomino(m.d, m.r, m.c, m.o); });
+    },
+    solutionForTest: function () { return solutionFor(S.puzzle); },
+    placeForTest: placeDomino,
+    removeForTest: removeDomino
+  };
+})();
+</script>
