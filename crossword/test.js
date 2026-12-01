@@ -26,7 +26,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   await page.waitForSelector('.cell');
   const st = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__crossword.state())));
   const tap = sel => page.locator(sel).first().click();
-  const key = ch => page.locator(`.key[data-key="${ch}"]`).dispatchEvent('pointerdown');
+  const key = ch => page.locator(`.key[data-key="${ch}"]`).click();
+  const help = async act => { await tap('#menuBtn'); await tap('#helpBox summary'); await tap(`[data-act="${act}"]`); };
   const cell = i => `.cell[data-i="${i}"]`;
 
   // 1. the puzzles themselves
@@ -50,7 +51,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   check('every entry has a clue', !noClue, `${pz.reduce((k, p) => k + p.entries.length, 0)} entries`);
   check('no clue contains its own answer', !gives);
   const { clash } = require('./make/roots.js'); let roots = 0, leaks = 0;
-  const common = new Set('THE AND FOR YOU ONE TWO NOT ARE WAS ITS HIS HER OUR OUT ALL ANY SOME WHO WHAT WHEN INTO ONTO UPON SUCH ALSO TOO BUT NOR YET PER VIA OLD NEW BIG ONES THEY THAT WITH FROM THIS'.split(' '));
+  const common = new Set('THE AND FOR YOU TWO NOT ARE WAS ITS HIS HER OUR OUT ALL ANY SOME WHO WHAT WHEN INTO ONTO UPON SUCH ALSO TOO BUT NOR YET PER VIA OLD NEW BIG THEY THAT WITH FROM THIS'.split(' '));
   for (const [k, p] of pz.entries()) {
     const c = clash(p.entries.map(e => e.a)); if (c) { roots++; console.log('   same root in puzzle', k + 1, c.join(' / ')); }
     for (const e of p.entries) { const words = new Set(e.c.toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/));
@@ -93,20 +94,20 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   // 5. help is in the menu only; wiping or revealing everything needs a second, slower tap
   const mainHelp = await page.evaluate(() => [...document.querySelectorAll('.app button')].filter(b => /check|reveal|clear/i.test(b.textContent)).length);
   check('nothing on the main screen checks, reveals or clears', mainHelp === 0);
-  await tap('#menuBtn'); await tap('[data-act="clear"]'); await page.locator('[data-act="clear"]').click({ delay: 0 }); s = await st();
+  await help('clear'); await page.locator('[data-act="clear"]').click({ delay: 0 }); s = await st();
   check('Clear needs a second tap, and a fast double tap does nothing', s.game.letters === before.game.letters && !(await page.locator('#menu').isHidden()));
   await page.waitForTimeout(800); await tap('[data-act="clear"]'); s = await st();
   check('a second tap after a moment clears the puzzle', !/[A-Z]/.test(s.game.letters));
   await tap(cell(a0[0])); if ((await st()).dir !== 'A') await tap(cell(a0[0]));
   await key(firstA.a[0] === 'Q' ? 'Z' : 'Q'); await tap(cell(a0[0])); if ((await st()).dir !== 'A') await tap(cell(a0[0]));
-  await tap('#menuBtn'); await tap('[data-act="checkWord"]'); s = await st();
+  await help('checkWord'); s = await st();
   check('Check word marks a wrong letter and leaves it in place', s.game.bad.includes(a0[0]) && (await page.locator(cell(a0[0])).getAttribute('class')).includes('bad') && s.game.letters[a0[0]] !== '.');
   await key(firstA.a[0]); s = await st();
   check('typing over a marked square removes the mark', !s.game.bad.includes(a0[0]));
   await tap(cell(a0[1])); if ((await st()).dir !== 'A') await tap(cell(a0[1]));
-  await tap('#menuBtn'); await tap('[data-act="showCell"]'); s = await st();
+  await help('showCell'); s = await st();
   check('Reveal square fills that one square only', s.game.letters[a0[1]] === firstA.a[1] && s.game.shown.length === 1);
-  await tap('#menuBtn'); await tap('[data-act="showAll"]'); s = await st();
+  await help('showAll'); s = await st();
   check('Reveal puzzle needs a second tap', s.game.letters.includes('.') && !s.game.done);
   await tap('#closeMenu');
 
@@ -122,14 +123,46 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   check('a full grid with a wrong letter is not called solved, and says how many are wrong', !s.game.done && /1 square is wrong/.test(await page.textContent('#note')));
   const c0 = cellsOf(p1, 0)[0]; await page.evaluate(i => window.__crossword.select(i, 'A'), c0); await key(p1.entries[0].a[0]); s = await st();
   check('the last right letter shows Solved with the time', s.game.done && await page.locator('#result').isVisible() && /No\. 2 in \d+:\d\d/.test(await page.textContent('#resultLine')));
-  await key('Q'); check('a solved puzzle cannot be typed over', (await st()).game.letters === s.game.letters);
-  await tap('#nextPz'); s = await st();
+  await page.evaluate(() => window.__crossword.type('Q')); check('a solved puzzle cannot be typed over', (await st()).game.letters === s.game.letters);
+  await page.waitForTimeout(1000); await tap('#nextPz'); s = await st();
   check('Next puzzle opens one that is not solved yet', s.index !== 1 && !s.game.done);
   await tap('#menuBtn');
   const tiles = await page.locator('.pz small').allTextContents();
   check('the list shows which puzzles are solved and which are part done', /Solved/.test(tiles[1]) && /% filled/.test(tiles[0]) && /New/.test(tiles[tiles.length - 1]));
   await page.locator('.pz').first().click(); s = await st();
   check('going back to the first puzzle brings its letters back', s.index === 0 && s.game.letters === kept);
+
+  // 6b. found by the independent review
+  {
+    const p = pz[s.index], k = p.entries.findIndex(e => e.d === 'A'), cs = cellsOf(p, k);
+    await page.evaluate(i => window.__crossword.select(i, 'A'), cs[0]);
+    for (let j = 0; j < cs.length; j++) await key('X');
+    await page.evaluate(i => window.__crossword.select(i, 'A'), cs[0]);
+    await key('I'); let v = await st();
+    check('changing a letter in a full word moves one square on in the same word', v.sel === cs[1] && v.game.letters[cs[0]] === 'I');
+    await page.evaluate(i => window.__crossword.select(i, 'A'), cs[0]);
+    await help('showCell'); await key('Q'); v = await st();
+    const lit = await page.locator('.cell.sel').getAttribute('data-i');
+    check('typing on a revealed square leaves it alone and the highlight follows the cursor', v.game.letters[cs[0]] === p.entries[k].a[0] && v.sel === cs[1] && +lit === v.sel && v.game.pos === v.sel);
+    const box = await page.locator('.key[data-key="G"]').boundingBox(), cdp = await ctx.newCDPSession(page), before2 = (await st()).game.letters;
+    const pt = (x, y) => [{ x, y, id: 1 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(box.x + 10, box.y + 10) });
+    for (let d = 20; d <= 160; d += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(box.x + 10, box.y + 10 - d) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    check('a swipe that starts on a key types nothing', (await st()).game.letters === before2);
+    await tap('#menuBtn'); const helpShown = await page.locator('[data-act="showWord"]').isVisible(); await tap('#closeMenu');
+    check('help is closed when the menu opens; it takes a further tap to reach', !helpShown);
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('crossword.v1')); s.games[window.__crossword.puzzles[9].id] = 'junk'; s.games[window.__crossword.puzzles[10].id] = { letters: 7 }; localStorage.setItem('test.set', JSON.stringify(s)); });
+    await ctx.addInitScript(() => { try { const v = localStorage.getItem('test.set'); if (v) { localStorage.removeItem('test.set'); localStorage.setItem('crossword.v1', v); } } catch (e) {} });
+    await page.reload(); await page.waitForSelector('.cell'); await tap('#menuBtn');
+    check('a damaged saved game for another puzzle does not stop the menu opening', await page.locator('.pz').count() === pz.length); await tap('#closeMenu');
+    for (const [w, h] of [[375, 553], [390, 664], [430, 740], [390, 797]]) for (const idx of [0, 2]) {
+      await page.setViewportSize({ width: w, height: h }); await page.evaluate(i => window.__crossword.open(i), idx);
+      const f = await page.evaluate(() => ({ b: document.querySelector('#pad').getBoundingClientRect().bottom, t: document.querySelector('#board').getBoundingClientRect().top, w: document.querySelector('#board').getBoundingClientRect().width, sw: document.documentElement.scrollWidth, n: parseFloat(getComputedStyle(document.querySelector('.cell i')).fontSize) }));
+      check(`at ${w}x${h} the ${pz[idx].n}x${pz[idx].n} grid, clue and keys fit one screen`, f.b <= h && f.t >= 0 && f.sw <= w && f.n >= 7.5, `keys end at ${Math.round(f.b)}, grid ${Math.round(f.w)}px, numbers ${f.n}px`);
+    }
+    await page.setViewportSize({ width: 390, height: 664 }); await page.evaluate(() => window.__crossword.open(0));
+  }
 
   // 7. a damaged save is copied aside, not overwritten
   await ctx.addInitScript(() => { try { if (localStorage.getItem('test.break')) { localStorage.removeItem('test.break'); localStorage.setItem('crossword.v1', '{broken'); } } catch (e) {} });

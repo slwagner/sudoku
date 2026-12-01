@@ -12,7 +12,9 @@ To add puzzles:
 
     npm i --no-save wordlist-english
     node make/fill.js <seed> <how many 9x9> <how many 11x11> make/skip.txt > new.jsonl
-    node make/collect.js old.jsonl new.jsonl
+    node make/collect.js new.jsonl       # adds them after the existing ones
     node build.js        # lists the words that still need a clue
 
-A puzzle's id comes from its letters, so progress saved on a phone stays with its puzzle when more are added.
+Puzzles already in `puzzles/grids.json` keep their place and their id, so the numbers and the progress saved on a phone do not change when more are added. Do not reorder or remove grids once a build is on a phone.
+
+Before a new batch goes out, have someone other than the clue writer read every new clue against its answer.

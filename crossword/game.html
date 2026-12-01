@@ -58,7 +58,17 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .chip small { color: var(--muted); font-weight: 500; margin-left: 6px; }
 .timer { font-variant-numeric: tabular-nums; min-width: 92px; text-align: center; }
 
-.boardWrap { position: relative; width: min(100%, max(240px, calc(100vh - 362px))); align-self: center; }
+.app { --rest: 338px; }
+.boardWrap { position: relative; width: min(100%, max(200px, calc(100vh - var(--rest) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))); align-self: center; }
+@supports (height: 100dvh) { .boardWrap { width: min(100%, max(200px, calc(100dvh - var(--rest) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)))); } }
+@media (max-height: 640px) {
+  .app { --rest: 282px; gap: 8px; }
+  body { padding-block: 6px 24px; }
+  .app .key { height: 40px; }
+  .app .clue { min-height: 52px; }
+  .app .note { min-height: 0; }
+  .app .chip { min-height: 40px; padding-block: 6px; }
+}
 .board {
   container-type: inline-size; display: grid; aspect-ratio: 1;
   background: var(--line-strong); border: 2px solid var(--line-strong); border-radius: 6px; overflow: hidden; gap: 1px;
@@ -73,9 +83,9 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .cell b { font-weight: 600; padding-top: 18%; }
 .cell i {
   position: absolute; top: 4%; left: 7%; font-style: normal; font-weight: 500; color: var(--muted);
-  font-size: 9px; font-size: 2.5cqw; line-height: 1; font-variant-numeric: tabular-nums;
+  font-size: 9px; font-size: max(8px, 2.5cqw); line-height: 1; font-variant-numeric: tabular-nums;
 }
-.board.n11 .cell i { font-size: 8px; font-size: 2.2cqw; }
+.board.n11 .cell i { font-size: 8px; font-size: max(7.5px, 2.2cqw); }
 .cell.block { background: var(--block); }
 .cell.word { background: var(--word); }
 .cell.sel { background: var(--sel); }
@@ -147,7 +157,9 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .sheetHead { display: flex; justify-content: space-between; align-items: center; }
 .sheet h2 { margin: 0; font-size: 20px; }
 .sheet h3 { margin: 4px 0 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.help { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.help { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.helpBox summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-weight: 600; cursor: pointer; }
+.app.paused .lists { visibility: hidden; }
 .tool {
   border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 46px;
   font-weight: 600; font-size: 14px; padding: 4px 6px; line-height: 1.2;
@@ -168,13 +180,13 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .key, .cell { transition: background-color .08s; } }
 </style>
 
-<div class="app">
+<div class="app" id="app">
   <div class="top">
     <button class="chip" id="menuBtn" type="button">Puzzles<small id="pzLabel"></small></button>
     <button class="chip timer" id="timerBtn" type="button" aria-label="Pause"></button>
   </div>
   <div class="boardWrap">
-    <div class="board" id="board" role="grid" aria-label="Crossword grid"></div>
+    <div class="board" id="board" role="group" aria-label="Crossword grid"></div>
     <div class="cover" id="cover" hidden>
       <p>Paused</p>
       <button class="primary" id="resumeBtn" type="button">Resume</button>
@@ -187,7 +199,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
   </div>
   <p class="note" id="note" aria-live="polite"></p>
   <div class="pad" id="pad"></div>
-  <div class="result" id="result" hidden>
+  <div class="result" id="result" role="status" hidden>
     <h2>Solved</h2>
     <p id="resultLine"></p>
     <button class="primary" id="nextPz" type="button">Next puzzle</button>
@@ -201,7 +213,8 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 <div class="scrim" id="menu" hidden>
   <div class="sheet" role="dialog" aria-label="Puzzles and help">
     <div class="sheetHead"><h2>Crossword</h2><button class="plain" id="closeMenu" type="button">Close</button></div>
-    <h3>Help with this puzzle</h3>
+    <details class="helpBox" id="helpBox">
+    <summary>Help with this puzzle</summary>
     <div class="help">
       <button class="tool" data-act="checkCell" type="button">Check square</button>
       <button class="tool" data-act="checkWord" type="button">Check word</button>
@@ -211,6 +224,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       <button class="tool" data-act="showAll" data-confirm="Reveal it all?" type="button">Reveal puzzle</button>
     </div>
     <div class="help"><button class="tool" data-act="clear" data-confirm="Clear it all?" type="button">Clear this puzzle</button></div>
+    </details>
     <h3>Puzzles</h3>
     <div class="puzzles" id="pzList"></div>
     <p class="small">Every puzzle is kept on this device as you leave it. Nothing is loaded from the internet.</p>
@@ -249,35 +263,46 @@ function prepare(p, index) {
 const puzzles = PUZZLES.map(prepare);
 
 // ---------- saved state ----------
-let store = { v: 1, current: null, games: {} }, saveFailed = false;
+let store = { v: 1, current: null, games: {} }, saveFailed = false, readFailed = false, rawAtLoad = null;
+const keepAside = raw => { try { localStorage.setItem(KEY + '.damaged.' + Date.now(), raw); } catch (e) {} };
+function parse(raw) {
+  const s = JSON.parse(raw);
+  if (!s || typeof s !== 'object' || !s.games || typeof s.games !== 'object' || Array.isArray(s.games)) throw new Error('shape');
+  return { v: 1, current: typeof s.current === 'string' ? s.current : null, games: s.games };
+}
 function load() {
   let raw = null;
-  try { raw = localStorage.getItem(KEY); } catch (e) { saveFailed = true; }
+  // if the save cannot be read, nothing is written this session, so it is never replaced by a blank one
+  try { raw = localStorage.getItem(KEY); } catch (e) { readFailed = true; saveFailed = true; }
   if (!raw) return;
-  try {
-    const s = JSON.parse(raw);
-    if (s && typeof s === 'object' && s.games && typeof s.games === 'object') store = { v: 1, current: s.current || null, games: s.games };
-    else throw new Error('shape');
-  } catch (e) {
-    // keep a copy of a damaged save before anything is written over it
-    try { localStorage.setItem(KEY + '.damaged.' + Date.now(), raw); } catch (e2) {}
-  }
+  rawAtLoad = raw;
+  try { store = parse(raw); } catch (e) { keepAside(raw); } // keep a copy of a damaged save before anything is written over it
 }
 function save() {
+  if (readFailed) { saveFailed = true; showNote(); return; }
   try { localStorage.setItem(KEY, JSON.stringify(store)); saveFailed = false; }
   catch (e) { saveFailed = true; }
   showNote();
 }
+// a saved game is usable only if its letters line up with this puzzle's grid
+function sound(s, p) {
+  return !!s && typeof s === 'object' && typeof s.letters === 'string' && s.letters.length === p.cells.length &&
+    p.cells.every((ch, i) => ch === '#' ? s.letters[i] === '#' : /[A-Z.]/.test(s.letters[i]));
+}
 function gameFor(pz) {
   let g = store.games[pz.id];
-  const blank = pz.cells.map(ch => ch === '#' ? '#' : '.').join('');
-  if (!g || typeof g.letters !== 'string' || g.letters.length !== blank.length) g = store.games[pz.id] = { letters: blank, bad: [], shown: [], sec: 0, done: false, pos: null, dir: 'A' };
-  g.bad = Array.isArray(g.bad) ? g.bad : []; g.shown = Array.isArray(g.shown) ? g.shown : [];
+  if (!sound(g, pz)) {
+    if (g !== undefined && g !== null && rawAtLoad) { keepAside(rawAtLoad); rawAtLoad = null; }
+    g = store.games[pz.id] = { letters: pz.cells.map(ch => ch === '#' ? '#' : '.').join(''), bad: [], shown: [], sec: 0, done: false, pos: null, dir: 'A' };
+  }
+  const idx = a => Array.isArray(a) ? a.filter(i => Number.isInteger(i) && i >= 0 && i < pz.cells.length && pz.cells[i] !== '#') : [];
+  g.bad = idx(g.bad); g.shown = idx(g.shown);
+  g.sec = Number.isFinite(g.sec) && g.sec >= 0 ? Math.floor(g.sec) : 0;
   return g;
 }
 
 // ---------- current play ----------
-let pz = null, g = null, sel = 0, dir = 'A', paused = false, note = '', menuOpen = false;
+let pz = null, g = null, sel = 0, dir = 'A', paused = false, note = '', menuOpen = false, solvedAt = 0;
 const entry = () => pz.entries[pz.at[sel][dir]];
 const letter = i => g.letters[i] === '.' ? '' : g.letters[i];
 function setLetter(i, ch) { g.letters = g.letters.slice(0, i) + (ch || '.') + g.letters.slice(i + 1); g.bad = g.bad.filter(x => x !== i); }
@@ -286,6 +311,7 @@ const wrong = () => pz.cells.reduce((k, ch, i) => k + (ch !== '#' && letter(i) &
 
 function open(index, keepMenu) {
   pz = puzzles[index]; g = gameFor(pz); store.current = pz.id;
+  g.done = filled() === pz.open && !wrong(); // worked out from the letters, never trusted from the save
   dir = g.dir === 'D' ? 'D' : 'A';
   sel = Number.isInteger(g.pos) && pz.cells[g.pos] && pz.cells[g.pos] !== '#' ? g.pos : firstEmpty(pz.entries[0]) ?? pz.entries[0].cells[0];
   if (pz.at[sel][dir] === undefined) dir = dir === 'A' ? 'D' : 'A';
@@ -304,11 +330,13 @@ function select(i, d) {
   g.pos = sel; g.dir = dir; note = ''; save(); render();
 }
 function gotoEntry(k, preferEmpty = true) {
+  if (paused) return;
   const e = pz.entries[k]; dir = e.dir;
   sel = (preferEmpty ? firstEmpty(e) : null) ?? e.cells[0];
   g.pos = sel; g.dir = dir; note = ''; save(); render();
 }
 function stepEntry(by) {
+  if (paused) return;
   const total = pz.entries.length; let k = pz.at[sel][dir];
   // skip entries that are already full, unless everything is
   for (let t = 0; t < total; t++) { k = (k + by + total) % total; if (firstEmpty(pz.entries[k]) !== null) break; }
@@ -317,11 +345,15 @@ function stepEntry(by) {
 }
 function type(ch) {
   if (g.done || paused) return;
-  if (g.shown.includes(sel)) { advance(); return; }
-  setLetter(sel, ch); advance(); afterChange();
+  // a revealed square stays as it is; the cursor just steps past it
+  if (g.shown.includes(sel)) { advance(true); afterChange(); return; }
+  const over = !!letter(sel);
+  setLetter(sel, ch); advance(over); afterChange();
 }
-function advance() {
+function advance(over) {
   const e = entry(), p = e.cells.indexOf(sel);
+  // changing a letter that was already there: one square on in the same word, nothing more
+  if (over) { if (p < e.cells.length - 1) sel = e.cells[p + 1]; return; }
   const later = e.cells.slice(p + 1).find(c => !letter(c));
   if (later !== undefined) sel = later;
   else {
@@ -345,7 +377,7 @@ function afterChange() {
   g.pos = sel; g.dir = dir; note = '';
   if (filled() === pz.open) {
     const w = wrong();
-    if (!w) { g.done = true; g.bad = []; }
+    if (!w) { g.done = true; g.bad = []; solvedAt = Date.now(); }
     else note = w === 1 ? 'The grid is full, but 1 square is wrong.' : `The grid is full, but ${w} squares are wrong.`;
   }
   save(); render();
@@ -374,7 +406,7 @@ function show(list) {
   for (const i of list) { if (pz.cells[i] === '#') continue;
     if (letter(i) !== pz.cells[i]) { setLetter(i, pz.cells[i]); if (!g.shown.includes(i)) g.shown.push(i); } }
   note = '';
-  if (filled() === pz.open && !wrong()) g.done = true;
+  if (filled() === pz.open && !wrong()) { g.done = true; solvedAt = Date.now(); }
 }
 
 // ---------- drawing ----------
@@ -398,7 +430,7 @@ function buildLists() {
 }
 function showNote() {
   const el = $('note'); if (!el) return;
-  el.textContent = saveFailed ? 'This device is not saving your progress right now.' : note;
+  el.textContent = saveFailed ? (note ? note + ' ' : '') + 'This device is not saving your progress right now.' : note;
   el.classList.toggle('warn', saveFailed);
 }
 function render() {
@@ -409,15 +441,15 @@ function render() {
     el.lastChild.textContent = letter(i);
     el.setAttribute('aria-label', `Row ${Math.floor(i / pz.n) + 1}, column ${i % pz.n + 1}, ${letter(i) || 'empty'}`);
   }
-  $('board').classList.toggle('paused', paused); $('cover').hidden = !paused;
+  $('board').classList.toggle('paused', paused); $('app').classList.toggle('paused', paused); $('cover').hidden = !paused;
   $('clueNum').textContent = `${e.num} ${e.dir === 'A' ? 'Across' : 'Down'}`; $('clueLine').textContent = paused ? '' : e.clue;
   $('pzLabel').textContent = `No. ${pz.index + 1}`;
-  $('timerBtn').textContent = fmt(g.sec); $('timerBtn').setAttribute('aria-label', g.done ? 'Time taken' : paused ? 'Resume' : 'Pause');
+  $('timerBtn').textContent = fmt(g.sec); $('timerBtn').setAttribute('aria-label', g.done ? 'Time taken ' + fmt(g.sec) : (paused ? 'Resume' : 'Pause') + ', time ' + fmt(g.sec));
   $('pad').hidden = g.done; $('result').hidden = !g.done; $('clueBar').hidden = g.done;
   if (g.done) {
     const helped = g.shown.length;
     $('resultLine').textContent = `No. ${pz.index + 1} in ${fmt(g.sec)}` + (helped ? `, with ${helped} ${helped === 1 ? 'square' : 'squares'} revealed` : '');
-    const next = puzzles.find(p => !(store.games[p.id] && store.games[p.id].done));
+    const next = puzzles.find(p => !isSolved(p));
     $('nextPz').hidden = !next; if (next) $('nextPz').dataset.index = next.index;
   }
   const cur = pz.at[sel][dir];
@@ -428,25 +460,28 @@ function render() {
 function renderMenu() {
   const list = $('pzList'); list.textContent = '';
   for (const p of puzzles) {
-    const s = store.games[p.id], n = s ? s.letters.split('').filter(ch => ch !== '.' && ch !== '#').length : 0;
+    const s = sound(store.games[p.id], p) ? store.games[p.id] : null, n = s ? s.letters.split('').filter(ch => ch !== '.' && ch !== '#').length : 0;
+    const solved = !!s && n === p.open && p.cells.every((ch, i) => s.letters[i] === ch);
     const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.index = p.index;
-    bt.className = 'pz' + (p === pz ? ' cur' : '') + (s && s.done ? ' done' : '');
-    const status = s && s.done ? 'Solved ' + fmt(s.sec) : n ? Math.round(100 * n / p.open) + '% filled' : 'New';
+    bt.className = 'pz' + (p === pz ? ' cur' : '') + (solved ? ' done' : '');
+    const status = solved ? 'Solved ' + fmt(Number.isFinite(s.sec) ? s.sec : 0) : n ? Math.round(100 * n / p.open) + '% filled' : 'New';
     bt.innerHTML = `<b>${p.index + 1}</b><small>${p.n}×${p.n} · ${status}</small>`;
     list.appendChild(bt);
   }
   for (const bt of document.querySelectorAll('.tool')) { disarm(bt); bt.disabled = g.done && bt.dataset.act !== 'clear'; }
 }
-function openMenu() { menuOpen = true; renderMenu(); $('menu').hidden = false; }
+const isSolved = p => { const s = store.games[p.id]; return sound(s, p) && p.cells.every((ch, i) => s.letters[i] === ch); };
+function openMenu() { menuOpen = true; $('helpBox').open = false; renderMenu(); $('menu').hidden = false; $('closeMenu').focus(); }
 function closeMenu() { menuOpen = false; $('menu').hidden = true; }
 
 // a second tap is needed for anything that wipes or gives away the whole grid, and not sooner than 0.7s after the first
-function disarm(bt) { if (bt.dataset.label) { bt.textContent = bt.dataset.label; } bt.classList.remove('arm'); delete bt.dataset.armed; }
+const armTimers = new WeakMap();
+function disarm(bt) { if (bt.dataset.label) { bt.textContent = bt.dataset.label; } bt.classList.remove('arm'); delete bt.dataset.armed; clearTimeout(armTimers.get(bt)); }
 function runTool(bt) {
   const act = bt.dataset.act;
   if (bt.dataset.confirm) {
     if (!bt.dataset.armed) { bt.dataset.label = bt.textContent; bt.textContent = bt.dataset.confirm + ' Tap again'; bt.classList.add('arm'); bt.dataset.armed = Date.now();
-      setTimeout(() => { if (bt.dataset.armed) disarm(bt); }, 5000); return; }
+      armTimers.set(bt, setTimeout(() => { if (bt.dataset.armed) disarm(bt); }, 5000)); return; }
     if (Date.now() - bt.dataset.armed < 700) return;
     disarm(bt);
   }
@@ -463,8 +498,13 @@ function buildPad() {
       bt.dataset.key = ch; if (ch === '<') { bt.innerHTML = BACK; bt.setAttribute('aria-label', 'Delete'); } else bt.textContent = ch; div.appendChild(bt); }
     pad.appendChild(div);
   });
-  // pointerdown so fast two-thumb typing never drops a letter
-  pad.addEventListener('pointerdown', ev => { const bt = ev.target.closest('.key'); if (!bt) return; ev.preventDefault(); bt.dataset.key === '<' ? erase() : type(bt.dataset.key); });
+  // a key counts when the finger lifts where it went down, so a scroll that starts on a key types nothing; each finger is tracked on its own, so two thumbs never drop a letter
+  const down = new Map();
+  pad.addEventListener('pointerdown', ev => { const bt = ev.target.closest('.key'); if (bt) down.set(ev.pointerId, { bt, x: ev.clientX, y: ev.clientY }); });
+  pad.addEventListener('pointercancel', ev => down.delete(ev.pointerId));
+  window.addEventListener('pointerup', ev => { const d = down.get(ev.pointerId); down.delete(ev.pointerId);
+    if (!d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 14) return;
+    d.bt.dataset.key === '<' ? erase() : type(d.bt.dataset.key); });
 }
 
 // ---------- wiring ----------
@@ -472,7 +512,7 @@ function start() {
   load(); buildPad();
   if (!puzzles.length) { $('note').textContent = 'No puzzles in this build.'; return; }
   let index = puzzles.findIndex(p => p.id === store.current);
-  if (index < 0) index = Math.max(0, puzzles.findIndex(p => !(store.games[p.id] && store.games[p.id].done)));
+  if (index < 0) index = Math.max(0, puzzles.findIndex(p => !isSolved(p)));
   open(index);
   $('board').addEventListener('click', ev => { const el = ev.target.closest('button.cell'); if (el && !paused) select(+el.dataset.i); });
   $('clueText').addEventListener('click', () => { if (pz.at[sel][dir === 'A' ? 'D' : 'A'] !== undefined) select(sel); });
@@ -488,12 +528,17 @@ function start() {
   });
   $('timerBtn').addEventListener('click', () => { if (!g.done) { paused = !paused; render(); } });
   $('resumeBtn').addEventListener('click', () => { paused = false; render(); });
-  $('nextPz').addEventListener('click', () => open(+$('nextPz').dataset.index));
+  // the button appears where the keys were, so a tap meant for a key right after the last letter is ignored
+  $('nextPz').addEventListener('click', () => { if (Date.now() - solvedAt > 900) open(+$('nextPz').dataset.index); });
+  // another open copy of the game saved something: take its other puzzles, keep the one being played here
+  window.addEventListener('storage', ev => { if (ev.key !== KEY || !ev.newValue) return;
+    try { const other = parse(ev.newValue); for (const id in other.games) if (!pz || id !== pz.id) store.games[id] = other.games[id]; if (menuOpen) renderMenu(); } catch (e) {} });
   document.addEventListener('keydown', ev => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     if (ev.key === 'Escape') { if (menuOpen) closeMenu(); return; }
     if (menuOpen || paused) return;
-    const k = ev.key;
+    const k = ev.key, onButton = ev.target instanceof HTMLElement && ev.target.closest('button') && !ev.target.closest('.cell');
+    if (onButton && (k === 'Enter' || k === ' ' || k === 'Tab')) return; // leave buttons to work as buttons
     if (/^[a-zA-Z]$/.test(k)) type(k.toUpperCase());
     else if (k === 'Backspace' || k === 'Delete') erase();
     else if (k === 'ArrowLeft') move(0, -1); else if (k === 'ArrowRight') move(0, 1);
