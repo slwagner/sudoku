@@ -1,7 +1,7 @@
 // Makes the grids: random symmetric block patterns filled with common English words. Run by hand when adding puzzles:
 //   npm i --no-save wordlist-english && node make/fill.js <seed> <nine> <eleven> [skip.txt] [earlier.jsonl]   -> prints one JSON line per grid
 // The words come out here; the clues are written by hand in clues.js.
-const wl = require('wordlist-english');
+const wl = require('wordlist-english'), { clash } = require('./roots.js');
 const seed0 = +process.argv[2] || 1, want = { 9: +process.argv[3] || 0, 11: +process.argv[4] || 0 };
 const skip = new Set((process.argv[5] ? require('fs').readFileSync(process.argv[5], 'utf8') : '').split(/\s+/).filter(Boolean).map(w => w.toUpperCase()));
 let s = seed0 >>> 0;
@@ -93,8 +93,8 @@ function fill(g, n, usedGlobal) {
   // slots completed by their crossings are picked up by rec (one candidate), so every entry ends up in `done`
   if (!rec()) return null;
   const words = done.slice();
-  // no entry may be the start of another (PLAY / PLAYS)
-  for (const a of words) for (const b of words) if (a !== b && a.length >= 3 && b.startsWith(a)) return null;
+  // no two entries from the same root (PLAY / PLAYS)
+  if (clash(words)) return null;
   const sc = words.map(w => score.get(w)); const rare = sc.filter(x => x === 1).length / sc.length;
   
   return { n, rows: Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => letters[r * n + c] || '#').join('')), words, rare };

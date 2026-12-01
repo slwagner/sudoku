@@ -1,11 +1,11 @@
 // Gathers the filler's output files into puzzles/grids.json: node make/collect.js a.jsonl b.jsonl ...
-// Drops a grid that uses a word in make/skip.txt, or shares a word of five letters or more with an earlier grid. Small grids come first, sizes mixed after that.
-const fs = require('fs'), path = require('path');
+// Drops a grid that uses a word in make/skip.txt, has two words from the same root, or shares a word of five letters or more with an earlier grid. Small grids come first, sizes mixed after that.
+const fs = require('fs'), path = require('path'), { clash } = require('./roots.js');
 const skip = new Set(fs.readFileSync(path.join(__dirname, 'skip.txt'), 'utf8').split(/\s+/).filter(Boolean));
 const seen = new Set(), keep = [];
 for (const f of process.argv.slice(2)) for (const line of fs.readFileSync(f, 'utf8').trim().split('\n')) {
   if (!line) continue; const g = JSON.parse(line);
-  if (g.words.some(w => skip.has(w) || (w.length >= 5 && seen.has(w)))) continue;
+  if (g.words.some(w => skip.has(w) || (w.length >= 5 && seen.has(w))) || clash(g.words)) continue;
   g.words.forEach(w => seen.add(w)); keep.push({ n: g.n, rows: g.rows });
 }
 // order: two small ones for each large one, so the list is not all one size

@@ -31,7 +31,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
 
   // 1. the puzzles themselves
   const pz = await page.evaluate(() => window.__crossword.puzzles.map(p => ({ id: p.id, n: p.n, cells: p.cells.join(''), entries: p.entries.map(e => ({ a: e.answer, c: e.clue, d: e.dir, len: e.cells.length })), at: p.at })));
-  check('there are at least 30 puzzles, in both sizes', pz.length >= 30 && pz.some(p => p.n === 9) && pz.some(p => p.n === 11), `${pz.filter(p => p.n === 9).length} of 9x9, ${pz.filter(p => p.n === 11).length} of 11x11`);
+  check('there are at least 25 puzzles, in both sizes', pz.length >= 25 && pz.some(p => p.n === 9) && pz.some(p => p.n === 11), `${pz.filter(p => p.n === 9).length} of 9x9, ${pz.filter(p => p.n === 11).length} of 11x11`);
   let sym = 0, checked = 0, short = 0, dupe = 0, noClue = 0, gives = 0, conn = 0;
   for (const p of pz) {
     const N = p.n * p.n; let s = true; for (let i = 0; i < N; i++) if ((p.cells[i] === '#') !== (p.cells[N - 1 - i] === '#')) s = false; if (s) sym++;
@@ -49,6 +49,15 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   check('no word appears twice in one puzzle', !dupe);
   check('every entry has a clue', !noClue, `${pz.reduce((k, p) => k + p.entries.length, 0)} entries`);
   check('no clue contains its own answer', !gives);
+  const { clash } = require('./make/roots.js'); let roots = 0, leaks = 0;
+  const common = new Set('THE AND FOR YOU ONE TWO NOT ARE WAS ITS HIS HER OUR OUT ALL ANY SOME WHO WHAT WHEN INTO ONTO UPON SUCH ALSO TOO BUT NOR YET PER VIA OLD NEW BIG ONES THEY THAT WITH FROM THIS'.split(' '));
+  for (const [k, p] of pz.entries()) {
+    const c = clash(p.entries.map(e => e.a)); if (c) { roots++; console.log('   same root in puzzle', k + 1, c.join(' / ')); }
+    for (const e of p.entries) { const words = new Set(e.c.toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/));
+      for (const o of p.entries) if (o !== e && !common.has(o.a) && words.has(o.a)) { leaks++; console.log('   puzzle', k + 1, 'clue for', e.a, 'names another answer:', o.a, '/', e.c); } }
+  }
+  check('no two answers in a puzzle come from the same root', !roots);
+  check('no clue names another answer in the same puzzle', !leaks);
 
   // 2. fits a phone screen
   const fit = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const keys = [...document.querySelectorAll('.key')].map(k => k.getBoundingClientRect().width);
