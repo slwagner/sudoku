@@ -267,7 +267,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-02 08:37 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-02 12:56 UTC</p>
   </div>
 </div>
 
@@ -1338,8 +1338,15 @@ function enter(d) {
   if (i < 0 || !editable(i)) { S.focus = S.focus === d ? 0 : d; S.sel = -1; render(); return; }
   S.focus = 0; S.nudge = null;
   if (S.noteMode) {
-    if (S.values[i]) return;
-    if (S.auto) {
+    if (S.values[i]) {
+      /* Notes mode on a cell that holds a digit: the digit comes out and the tapped digit becomes the cell's note.
+         The notes the old digit took from its row, column and box come back. One undo step. */
+      const changes = [snap(i)];
+      logEvent('n');
+      S.values[i] = 0; untidy(i, changes, new Set([i]), false);
+      if (!S.auto) S.notes[i] = 1 << d;
+      remember(changes);
+    } else if (S.auto) {
       if (!(SV.initCandidates(S.values)[i] >> d & 1)) return;
       remember([snap(i)]); S.excl[i] ^= 1 << d;
     } else { remember([snap(i)]); S.notes[i] ^= 1 << d; }

@@ -141,6 +141,21 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     const clean = await st();
     check('undoing all of it returns the board to where it was', clean.notes.join() === s0.notes.join() && clean.values.join('') === s0.values.join(''));
   }
+  { // notes mode on a cell that holds a digit: the digit becomes a note
+    const s0 = await st(), c = empties.find(i => !s0.values[i] && !s0.notes[i]);
+    const sees = (a, j) => a !== j && ((j / 9 | 0) === (a / 9 | 0) || j % 9 === a % 9 || ((j / 27 | 0) === (a / 27 | 0) && ((j % 9) / 3 | 0) === ((a % 9) / 3 | 0)));
+    const ok = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => !s0.values.some((v, j) => v === d && sees(c, j))), d1 = ok[0], d2 = ok[1] || ok[0];
+    if ((await st()).sel !== c) await cell(c).click();
+    await key(d1).click(); await page.click('#notesBtn'); await key(d2).click();
+    const a1 = await st();
+    check('with Notes on, tapping a digit on a filled cell swaps the digit for that note', a1.values[c] === 0 && a1.notes[c] === (1 << d2));
+    await page.click('#undoBtn'); const a2 = await st();
+    check('one Undo brings the digit back', a2.values[c] === d1 && a2.notes[c] === 0);
+    const given = s0.puzzle.findIndex(v => v > 0); await cell(given).click(); await key(d2).click(); const a3 = await st();
+    check('a starting digit is still never changed, in Notes mode too', a3.values[given] === s0.puzzle[given]);
+    await page.click('#notesBtn'); await page.click('#undoBtn');
+    const a4 = await st(); if (a4.values.join('') !== s0.values.join('') || a4.notes.join() !== s0.notes.join()) console.log('NOTE: board not restored after notes-swap block');
+  }
   { // a new game starts from the defaults; an old game keeps its own switches
     const idBefore = await page.evaluate(() => window.__sudoku.state().id);
     await page.click('#notesBtn'); await page.check('#autoToggle');
