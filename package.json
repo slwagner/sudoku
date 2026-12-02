@@ -1,10 +1,11 @@
 {
   "name": "sudoku",
   "private": true,
-  "description": "Offline Sudoku. npm test builds the game and runs every check.",
+  "description": "Offline Sudoku. npm test builds the game and runs every check; npm run test:unit runs just the rules, in a few seconds.",
   "scripts": {
     "build": "node build.js",
-    "test": "node build.js && node solver/test.js && node migrate.js && node test.js"
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test": "node build.js && npm run -s test:unit && node solver/test.js && node migrate.js && node test.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"
