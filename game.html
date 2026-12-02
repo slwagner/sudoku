@@ -591,7 +591,13 @@ async function putFile(path, text, sha, again) {
     const g = await fetch(url, { headers });
     if (g.ok) return putFile(path, text, (await g.json()).sha, true);
   }
-  if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token' : r.status === 404 || r.status === 403 ? 'the token cannot write to ' + sync.repo : 'GitHub answered ' + r.status);
+  if (r.status === 403 || r.status === 404) {                       // say which of the two token settings is wrong
+    let sees = false;
+    try { sees = (await fetch('https://api.github.com/repos/' + sync.repo, { headers })).ok; } catch (e) { /* offline */ }
+    throw new Error(sees ? 'the token can see ' + sync.repo + ' but may not write to it. In the token, set Contents to "Read and write"'
+      : 'the token cannot see ' + sync.repo + '. In the token, under Repository access, choose "Only select repositories" and add it');
+  }
+  if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token. It may be mistyped or expired' : 'GitHub answered ' + r.status);
   return (await r.json()).content.sha;
 }
 async function syncNow() {

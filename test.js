@@ -236,6 +236,16 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     const others = requests.filter(u => !u.startsWith(base) && !u.startsWith('https://api.github.com/'));
     check('even with sending on, the only other site contacted is api.github.com', others.length === 0);
     await ctx.unroute('https://api.github.com/**');
+    for (const [seesRepo, want] of [[true, /Contents to "Read and write"/], [false, /Repository access/]]) {
+      await ctx.route('https://api.github.com/**', route => route.request().method() === 'PUT'
+        ? route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: '{}' })
+        : route.fulfill({ status: seesRepo ? 200 : 404, headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+      await page.click('#menuBtn'); await page.fill('#syncToken', 'bad-token'); await page.click('#syncSave');
+      await page.waitForFunction(() => /Could not send/.test(document.querySelector('#syncNote').textContent), null, { timeout: 8000 }).catch(() => {});
+      const note = await page.textContent('#syncNote');
+      check('a token that ' + (seesRepo ? 'can see the repository but not write' : 'cannot see the repository') + ' gets an error that names the setting to change', want.test(note), note);
+      await page.click('#syncOff'); await page.click('#closeBtn'); await ctx.unroute('https://api.github.com/**');
+    }
   }
 
   // 4. offline
