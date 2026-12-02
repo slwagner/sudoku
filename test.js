@@ -210,6 +210,34 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   const outside = requests.filter(u => !u.startsWith(base));
   check('no ads or trackers: the page loads nothing from any other site', outside.length === 0, [...new Set(requests.map(u => u.replace(base, '/')))].join(' '));
 
+  // 3b. sending the play log: off unless a token is saved on this device
+  {
+    const calls = [];
+    await ctx.route('https://api.github.com/**', async route => {
+      const rq = route.request(); calls.push({ method: rq.method(), url: rq.url(), auth: rq.headers()['authorization'], body: rq.postData() });
+      if (rq.method() === 'PUT') await route.fulfill({ status: 201, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ content: { sha: 'sha' + calls.length } }) });
+      else await route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+    });
+    await page.click('#menuBtn');
+    const hiddenAtFirst = !(await page.isVisible('#syncBox'));
+    for (let k = 0; k < 5; k++) await page.click('#ver');
+    const shown = await page.isVisible('#syncBox');
+    check('the sending panel is hidden until the version line is tapped five times, and nothing has been sent', hiddenAtFirst && shown && calls.length === 0);
+    await page.fill('#syncToken', 'test-token-123'); await page.click('#syncSave');
+    await page.waitForFunction(() => /Last checked/.test(document.querySelector('#syncNote').textContent), null, { timeout: 8000 }).catch(() => {});
+    const puts = calls.filter(c => c.method === 'PUT'), games = puts.filter(c => /\/plays\/d[a-z0-9]+\/[a-z0-9]+\.json$/.test(c.url) && !/pace\.json$/.test(c.url));
+    const one = games.length ? JSON.parse(Buffer.from(JSON.parse(games[0].body).content, 'base64').toString()) : null;
+    check('with a token saved, each logged game is written to the private repository as its own file', games.length >= 1 && puts.every(c => c.auth === 'Bearer test-token-123' && c.url.includes('/repos/slwagner/claude-create-test/contents/plays/')) && !!one && Array.isArray(one.log) && one.puzzle.length === 81, puts.length + ' files; ' + (await page.textContent('#syncNote')));
+    const before = calls.length; await page.click('#closeBtn'); await page.click('#menuBtn'); await page.waitForTimeout(700);
+    check('a game that has not changed is not sent again', calls.length === before);
+    await page.click('#syncOff'); const stored = await page.evaluate(() => localStorage.getItem('sudoku.sync.v1'));
+    const n2 = calls.length; await page.click('#closeBtn'); await page.click('#menuBtn'); await page.waitForTimeout(500); await page.click('#closeBtn');
+    check('turning it off forgets the token and stops sending', stored === null && calls.length === n2);
+    const others = requests.filter(u => !u.startsWith(base) && !u.startsWith('https://api.github.com/'));
+    check('even with sending on, the only other site contacted is api.github.com', others.length === 0);
+    await ctx.unroute('https://api.github.com/**');
+  }
+
   // 4. offline
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller);

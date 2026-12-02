@@ -164,6 +164,9 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .gameOpen span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .gameOpen.here { border-color: var(--line-strong); border-width: 2px; }
 .quiet { margin: 0; color: var(--muted); font-size: 14px; }
+.syncBox { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--key-edge); padding-top: 10px; }
+.syncBox h2 { font-size: 16px; }
+.syncBox input { font: inherit; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid var(--key-edge); background: var(--key); color: var(--ink); min-width: 0; }
 .exportBox { width: 100%; height: 90px; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; color: var(--ink); background: var(--key); border: 1px solid var(--key-edge); border-radius: 8px; padding: 6px; }
 .level {
   border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 54px; padding: 8px 14px;
@@ -249,7 +252,19 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       <button class="plain small" id="exportBtn" type="button">Copy my play history</button>
     </div>
     <textarea id="exportBox" class="exportBox" readonly hidden aria-label="Play history"></textarea>
-    <p class="quiet">Your games and play history stay on this device. Nothing is sent anywhere unless you copy it out yourself.</p>
+    <p class="quiet">Your games and play history stay on this device. Nothing is sent anywhere unless you copy it out or switch on sending yourself.</p>
+    <div id="syncBox" class="syncBox" hidden>
+      <h2>Send my play history to my own GitHub</h2>
+      <label class="quiet" for="syncRepo">Private repository</label>
+      <input id="syncRepo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="quiet" for="syncToken">Access token for that repository only</label>
+      <input id="syncToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
+      <div class="sheetActions">
+        <button class="plain small" id="syncSave" type="button">Save and send</button>
+        <button class="plain small" id="syncOff" type="button" hidden>Turn off and forget the token</button>
+      </div>
+      <p class="quiet" id="syncNote"></p>
+    </div>
     <p class="quiet" id="ver">Version __BUILD__</p>
   </div>
 </div>
@@ -555,6 +570,56 @@ function playHistory() {
       filled: progress(g), puzzle: g.puzzle.join(''), needs: g.meta || null, log: g.log || [] }))
   });
 }
+/* ---------- optional: send the play log to the player's own private GitHub repository ----------
+   Off for everyone by default. It only runs on a device where the owner has saved an access token in the hidden
+   panel (tap the version line five times). The token stays in this browser and goes only to api.github.com.
+   Each device gets its own random name, and each game is one file: plays/<device>/<game>.json */
+const K_SYNC = 'sudoku.sync.v1', SYNC_REPO = 'slwagner/claude-create-test';
+let sync = store.get(K_SYNC, null), syncing = false, syncNote = '';
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+function gameRecord(g) {
+  return { id: g.id, device: sync.device, level: g.level, started: g.started, last: g.updated, done: !!g.done, seconds: g.elapsed, nudges: g.hints,
+    filled: progress(g), puzzle: g.puzzle.join(''), solution: g.solution.join(''), needs: g.meta || null, log: g.log || [] };
+}
+async function putFile(path, text, sha, again) {
+  const url = 'https://api.github.com/repos/' + sync.repo + '/contents/' + path;
+  const headers = { Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json' };
+  const body = { message: 'sudoku play log', content: b64(text) };
+  if (sha) body.sha = sha;
+  const r = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if ((r.status === 409 || r.status === 422) && !again) {          // the file exists and we do not hold its current id: ask, then retry once
+    const g = await fetch(url, { headers });
+    if (g.ok) return putFile(path, text, (await g.json()).sha, true);
+  }
+  if (!r.ok) throw new Error(r.status === 401 ? 'GitHub refused the token' : r.status === 404 || r.status === 403 ? 'the token cannot write to ' + sync.repo : 'GitHub answered ' + r.status);
+  return (await r.json()).content.sha;
+}
+async function syncNow() {
+  if (!sync || !sync.token || syncing || navigator.onLine === false) return;
+  syncing = true;
+  try {
+    let sent = 0;
+    for (const g of games.slice().sort((a, b) => a.updated - b.updated)) {
+      if (!g.log || !g.log.length || sent >= 12) continue;
+      const was = sync.sent[g.id], stamp = g.done ? 'done' : String(g.log.length);
+      if (was && was.v === stamp) continue;
+      const sha = await putFile('plays/' + sync.device + '/' + g.id + '.json', JSON.stringify(gameRecord(g)), was && was.sha);
+      sync.sent[g.id] = { v: stamp, sha }; store.set(K_SYNC, sync); sent++;
+    }
+    if (sent) {
+      const sha = await putFile('plays/' + sync.device + '/pace.json', JSON.stringify({ device: sync.device, at: Date.now(), version: (($('ver') || {}).textContent || ''), pace, settings }), sync.paceSha);
+      sync.paceSha = sha; store.set(K_SYNC, sync);
+    }
+    syncNote = 'Sending is on. Last checked ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (sent ? ', sent ' + sent + (sent === 1 ? ' game.' : ' games.') : ', nothing new.');
+  } catch (e) { syncNote = 'Could not send: ' + (e && e.message ? e.message : 'no connection') + '.'; }
+  syncing = false; drawSync();
+}
+function drawSync() {
+  const on = !!(sync && sync.token);
+  $('syncNote').textContent = on ? (syncNote || 'Sending is on.') : 'Sending is off. Nothing leaves this device.';
+  $('syncOff').hidden = !on; $('syncRepo').value = on ? sync.repo : ($('syncRepo').value || SYNC_REPO);
+  if (on) $('syncBox').hidden = false;
+}
 const median = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
 
 /* ---------- nudges: point at the next step, never write a digit ---------- */
@@ -696,6 +761,7 @@ const undo = () => step(S.undo, S.redo), redo = () => step(S.redo, S.undo);
 function afterMove() {
   if (S.values.every((v, i) => v === S.solution[i])) {
     S.done = true; S.sel = -1; S.focus = 0; S.undo = []; S.redo = []; S.nudge = null;
+    setTimeout(syncNow, 500);
     if (!S.hints && (!best[S.level] || S.elapsed < best[S.level])) { best[S.level] = S.elapsed; store.set(K_BEST, best); S.record = true; }
   }
   save(); render();
@@ -831,7 +897,7 @@ function confirmTap(b, ask, needed) {
   armed = live; live.classList.add('armed'); live.textContent = ask;
   return false;
 }
-function openSheet() { armed = null; drawSheet(); $('scrim').hidden = false; $('sheet').scrollTop = 0; $('sheet').focus(); }
+function openSheet() { armed = null; drawSheet(); drawSync(); $('scrim').hidden = false; $('sheet').scrollTop = 0; $('sheet').focus(); syncNow(); }
 function closeSheet() { $('scrim').hidden = true; }
 
 /* ---------- wiring ---------- */
@@ -915,6 +981,17 @@ function start() {
     }
   });
   setTimeout(fillPool, 5000);
+  setTimeout(syncNow, 3000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+  let verTaps = 0, verAt = 0;
+  $('ver').addEventListener('click', () => { const now = Date.now(); verTaps = now - verAt < 1500 ? verTaps + 1 : 1; verAt = now; if (verTaps >= 5) { $('syncBox').hidden = false; drawSync(); $('syncToken').focus(); } });
+  $('syncSave').addEventListener('click', () => {
+    const token = $('syncToken').value.trim(), repo = $('syncRepo').value.trim();
+    if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('syncNote').textContent = 'Paste the token, and check the repository reads owner/name.'; return; }
+    sync = { token, repo, device: (sync && sync.device) || 'd' + Math.random().toString(36).slice(2, 8), sent: {} };
+    store.set(K_SYNC, sync); $('syncToken').value = ''; syncNote = 'Saved. Sending now.'; drawSync(); syncNow();
+  });
+  $('syncOff').addEventListener('click', () => { sync = null; store.del(K_SYNC); syncNote = ''; drawSync(); });
   setInterval(() => {
     if (S.done || paused || !$('scrim').hidden || document.visibilityState !== 'visible') return;
     S.elapsed++; drawClock();
