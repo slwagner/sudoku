@@ -164,6 +164,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .gameOpen span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .gameOpen.here { border-color: var(--line-strong); border-width: 2px; }
 .quiet { margin: 0; color: var(--muted); font-size: 14px; }
+.exportBox { width: 100%; height: 90px; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; color: var(--ink); background: var(--key); border: 1px solid var(--key-edge); border-radius: 8px; padding: 6px; }
 .level {
   border: 1px solid var(--key-edge); background: var(--key); border-radius: 12px; min-height: 54px; padding: 8px 14px;
   display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; text-align: left; font-weight: 600;
@@ -244,6 +245,11 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <div class="sheetActions">
       <button class="plain small" id="clearBtn" type="button">Clear this puzzle</button>
     </div>
+    <div class="sheetActions">
+      <button class="plain small" id="exportBtn" type="button">Copy my play history</button>
+    </div>
+    <textarea id="exportBox" class="exportBox" readonly hidden aria-label="Play history"></textarea>
+    <p class="quiet">Your games and play history stay on this device. Nothing is sent anywhere unless you copy it out yourself.</p>
     <p class="quiet" id="ver">Version __BUILD__</p>
   </div>
 </div>
@@ -423,6 +429,7 @@ function normalize(g) {
   g.id = g.id || newId(); g.started = g.started || Date.now(); g.updated = g.updated || g.started;
   g.hinted = Array.isArray(g.hinted) ? g.hinted : []; g.redo = Array.isArray(g.redo) ? g.redo : [];
   g.excl = Array.isArray(g.excl) && g.excl.length === 81 ? g.excl : new Array(81).fill(0);
+  g.log = Array.isArray(g.log) ? g.log : [];
   g.known = Array.isArray(g.known) ? g.known : []; g.timed = Array.isArray(g.timed) ? g.timed : [];
   if (typeof g.auto !== 'boolean') g.auto = !!settings.auto;   /* games saved before this was per game take the old device-wide switch */
   g.hints = g.hints | 0; g.sel = -1; g.focus = 0; g.nudge = null; g.lastPlace = null;
@@ -449,6 +456,8 @@ function newGame(level, made) {
     level, puzzle: g.puzzle, solution: g.solution, values: g.puzzle.slice(), notes: new Array(81).fill(0),
     undo: [], elapsed: 0, hints: 0, done: false, noteMode: false, auto: false, lastHints: 0
   });
+  /* What this puzzle needs, measured by the solver: hardest tier, and how many steps beyond the simple ones. */
+  { const gr = SV.grade(S.puzzle); let beyond = 0; TECHS.forEach((tech, k) => { if (k >= 4) beyond += gr.counts[tech] || 0; }); S.meta = { tier: gr.tier, beyond, steps: gr.steps, givens: S.puzzle.filter(Boolean).length }; }
   games.push(S); prune();
   if (settings.check) { settings.check = false; store.set(K_SET, settings); }
   paused = false;
@@ -508,6 +517,44 @@ function recordPace(i, d) {
   if (a.length > 400) a.shift();
   store.set(K_STATS, pace);
 }
+/* ---------- play log: what happened in each game, kept with the game on this device ----------
+   One line per digit placed: t seconds on the clock, i cell, d digit, ok right or wrong,
+   s what was showing (p = possible digits, n = own notes), k the kind of step it was
+   (b one place in a box, l one place in a line, c one digit for a cell, d needed more first, x not possible by the board),
+   a how many cells a simple step could have solved at that moment, q the hardest technique the board demanded just then.
+   Other events (e): u undo, r redo, x erase, h nudge, m nudge detail, c clear. Nothing here is sent anywhere. */
+function logPlace(i, d) {
+  const log = S.log || (S.log = []);
+  if (log.length >= 800) return;
+  const e = { t: S.elapsed, i, d, ok: d === S.solution[i] ? 1 : 0, s: S.auto ? 'p' : S.notes.some(Boolean) ? 'n' : '' };
+  if (!S.values.some((v, k) => v && v !== S.solution[k])) {
+    const cand = SV.initCandidates(S.values), bit = 1 << d;
+    const only = (ui, j, b) => SV.UNITS[ui].every(c => c === j || !(cand[c] & b));
+    const single = (j, b) => only(18 + boxOf(j), j, b) || only(j / 9 | 0, j, b) || only(9 + (j % 9), j, b);
+    e.k = !(cand[i] & bit) ? 'x' : only(18 + boxOf(i), i, bit) ? 'b' : (only(i / 9 | 0, i, bit) || only(9 + (i % 9), i, bit)) ? 'l' : cand[i] === bit ? 'c' : 'd';
+    let open = 0;
+    for (let j = 0; j < 81; j++) {
+      const m = cand[j];
+      if (!m) continue;
+      if (!(m & (m - 1))) { open++; continue; }
+      for (let x = 1; x <= 9; x++) if ((m >> x & 1) && single(j, 1 << x)) { open++; break; }
+    }
+    e.a = open;
+    const st = SV.nextStep(S.values, cand);
+    e.q = st ? TECHS.indexOf(st.tech) : -1;
+  }
+  log.push(e);
+}
+function logEvent(code) { const log = S.log || (S.log = []); if (log.length < 800) log.push({ t: S.elapsed, e: code }); }
+/* The last 30 games as text, for the player to copy out if he wants someone to look at how he plays. */
+function playHistory() {
+  const recent = games.slice().sort((a, b) => b.updated - a.updated).slice(0, 30);
+  return JSON.stringify({
+    app: 'sudoku', version: (($('ver') || {}).textContent || '').replace('Version ', ''), techniques: TECHS, pace,
+    games: recent.map(g => ({ level: g.level, started: g.started, last: g.updated, done: !!g.done, seconds: g.elapsed, nudges: g.hints,
+      filled: progress(g), puzzle: g.puzzle.join(''), needs: g.meta || null, log: g.log || [] }))
+  });
+}
 const median = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
 
 /* ---------- nudges: point at the next step, never write a digit ---------- */
@@ -562,7 +609,7 @@ function nudge() {
       S.nudge.later = !seen;
     }
   }
-  S.hints++; S.sel = -1; S.focus = 0;
+  S.hints++; S.sel = -1; S.focus = 0; logEvent('h');
   save(); render();
 }
 /* What a nudge shows at its current stage: { text, more, unit, pattern, target } */
@@ -594,7 +641,7 @@ function nudgeView() {
 function nudgeMore() {
   const n = S.nudge;
   if (!n) return;
-  n.stage++;
+  n.stage++; logEvent('m');
   if (n.step && !n.step.place && n.stage >= (n.step.units.length ? 3 : 2)) for (const e of n.step.eliminate) S.known.push(e.cell * 10 + e.digit);
   save(); render();
 }
@@ -615,6 +662,7 @@ function enter(d) {
     const changes = [snap(i)];
     if (S.values[i] === d) S.values[i] = 0;
     else {
+      logPlace(i, d);
       if (d === S.solution[i]) recordPace(i, d);
       S.values[i] = d; S.notes[i] = 0;
       /* Tidy: take this digit out of the player's notes in the same row, column and box. A setting, on by default. */
@@ -629,7 +677,7 @@ function erase() {
   const i = S.sel;
   const small = S.auto ? S.excl[i] : S.notes[i];
   if (i < 0 || !editable(i) || (!S.values[i] && !small)) return;
-  remember([snap(i)]);
+  remember([snap(i)]); logEvent('x');
   S.nudge = null;
   if (S.values[i]) S.values[i] = 0;
   else if (S.auto) S.excl[i] = 0; else S.notes[i] = 0;
@@ -638,6 +686,7 @@ function erase() {
 function step(from, to) {
   if (S.done || paused || busy || !from.length) return;
   const changes = from.pop(), now = changes.map(c => snap(c.i));
+  logEvent(from === S.undo ? 'u' : 'r');
   for (const c of changes) if (editable(c.i)) { S.values[c.i] = c.v; S.notes[c.i] = c.n; S.excl[c.i] = c.x | 0; }
   to.push(now);
   S.sel = changes[0].i; S.focus = 0; S.nudge = null;
@@ -657,7 +706,7 @@ function clearPuzzle() {
   const changes = [];
   for (let i = 0; i < 81; i++) if (editable(i) && (S.values[i] || S.notes[i] || S.excl[i])) { changes.push(snap(i)); S.values[i] = 0; S.notes[i] = 0; S.excl[i] = 0; }
   if (!changes.length) return;
-  remember(changes);
+  remember(changes); logEvent('c');
   S.sel = -1; S.focus = 0; S.nudge = null; paused = false;
   save(); render();
 }
@@ -760,6 +809,7 @@ function drawSheet() {
   const wasOpen = !!($('games').querySelector('details') || {}).open;
   $('games').innerHTML = gh;
   if (wasOpen && $('games').querySelector('details')) $('games').querySelector('details').open = true;
+  $('exportBtn').textContent = 'Copy my play history'; $('exportBox').hidden = true;
   $('clearBtn').textContent = 'Clear this puzzle'; $('clearBtn').classList.remove('armed'); $('clearBtn').hidden = S.done || !hasEntries();
   $('hintBtn').hidden = S.done;
   let h = '';
@@ -825,6 +875,13 @@ function start() {
     if (del) { if (confirmTap(del, 'Sure?', true)) { deleteGame(del.dataset.id); drawSheet(); } }
     else if (go) { openGame(go.dataset.id); closeSheet(); }
   });
+  $('exportBtn').addEventListener('click', () => {
+    save();
+    const text = playHistory(), n = Math.min(games.length, 30), b = $('exportBtn');
+    const copied = () => { b.textContent = 'Copied ' + n + (n === 1 ? ' game' : ' games') + '. Paste it wherever you like.'; };
+    const byHand = () => { const box = $('exportBox'); box.value = text; box.hidden = false; box.focus(); box.select(); b.textContent = 'Select all of the text below and copy it'; };
+    try { navigator.clipboard.writeText(text).then(copied, byHand); } catch (e) { byHand(); }
+  });
   $('tidyToggle').addEventListener('change', e => { settings.tidy = e.target.checked; store.set(K_SET, settings); });
   $('checkToggle').addEventListener('change', e => { settings.check = e.target.checked; store.set(K_SET, settings); render(); });
   $('levels').addEventListener('click', e => {
@@ -874,7 +931,7 @@ function start() {
     });
   }
 }
-window.__sudoku = { games: () => games, generate, generateAsync, search, grade: p => SV.grade(p), solveWith, LEVELS, TECHS, nudgeView, state: () => S };
+window.__sudoku = { history: playHistory, games: () => games, generate, generateAsync, search, grade: p => SV.grade(p), solveWith, LEVELS, TECHS, nudgeView, state: () => S };
 start();
 })();
 </script>

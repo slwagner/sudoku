@@ -184,6 +184,17 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   for (const i of empties) { if ((await st()).values[i] === s.solution[i]) continue; await cell(i).click(); await key(s.solution[i]).click(); }
   check('filling in the last digit shows Solved', await page.isVisible('#result') && !(await page.isVisible('#pad')), await page.textContent('#resultLine'));
   await page.screenshot({ path: path.join(__dirname, 'shots', 'phone-light-solved.png') });
+  {
+    const h = JSON.parse(await page.evaluate(() => window.__sudoku.history()));
+    const g = h.games.find(x => x.done && x.log.length > 20), places = g ? g.log.filter(e => e.d) : [];
+    const kinds = new Set(places.map(e => e.k)), okShape = places.every(e => Number.isInteger(e.t) && e.i >= 0 && e.i < 81 && e.d >= 1 && e.d <= 9 && (e.ok === 0 || e.ok === 1));
+    check('each game keeps a log of every digit placed: when, where, right or wrong, and what kind of step it was', !!g && okShape && kinds.size >= 2 && places.some(e => e.a > 0) && g.needs && g.needs.tier >= 1 && g.log.some(e => e.e === 'u') && g.log.some(e => e.e === 'h'), g ? places.length + ' digits, kinds ' + [...kinds].join('') : 'no game');
+    await page.click('#againBtn'); await page.click('#exportBtn'); await page.waitForTimeout(300);
+    const label = await page.textContent('#exportBtn'), boxShown = await page.isVisible('#exportBox');
+    const boxText = boxShown ? await page.inputValue('#exportBox') : '';
+    check('Copy my play history hands over the log as text (copied, or shown to copy by hand)', /^Copied \d+ game/.test(label) || (boxShown && JSON.parse(boxText).games.length > 0), label);
+    await page.click('#closeBtn');
+  }
   check('a solve after nudges says so', /with 2 nudges/.test(await page.textContent('#resultLine')));
   const pace = await page.evaluate(() => JSON.parse(localStorage.getItem('sudoku.pace.v1') || '{}'));
   check('pace is recorded per kind of step, on the device only', Object.values(pace).reduce((s, a) => s + a.length, 0) > 20, Object.entries(pace).map(([k, a]) => k + ' ' + a.length).join(', '));
