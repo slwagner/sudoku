@@ -1,0 +1,22 @@
+# Runs the sudoku's checks on every push, so a change that breaks the game shows a red mark on the commit.
+name: Sudoku checks
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['bips/**', 'crossword/**', '**.md']
+  pull_request:
+    paths-ignore: ['bips/**', 'crossword/**', '**.md']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

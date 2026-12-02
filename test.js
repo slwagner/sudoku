@@ -59,27 +59,32 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   let s = await st();
   const empties = s.puzzle.map((v, i) => v ? -1 : i).filter(i => i >= 0);
   const cell = i => page.locator(`.cell[data-i="${i}"]`), key = d => page.locator(`.key[data-d="${d}"]`);
+  /* Select a cell. Tapping a cell that is already selected would deselect it, and the digit taps after it would then
+     do nothing. That was the cause of every intermittent failure this suite has had, so nothing taps a cell directly. */
+  const pick = async i => { if (!Number.isInteger(i)) throw new Error('pick: no such cell ' + i); if ((await st()).sel !== i) await cell(i).click(); };
+  page.setDefaultTimeout(10000);
   const a = empties[0], da = s.solution[a];
   const rowMate = empties.find(i => i !== a && (i / 9 | 0) === (a / 9 | 0));
-  await page.click('#notesBtn'); await cell(rowMate).click(); await key(da).click();
+  await page.click('#notesBtn'); await pick(rowMate); await key(da).click();
   s = await st(); check('notes mode writes a small note, not a digit', s.values[rowMate] === 0 && (s.notes[rowMate] >> da & 1) === 1);
-  await page.click('#notesBtn'); await cell(a).click(); await key(da).click();
+  await page.click('#notesBtn'); await pick(a); await key(da).click();
   s = await st(); check('placing a digit clears that note from its row', s.values[a] === da && s.notes[rowMate] === 0);
   await page.click('#undoBtn'); s = await st(); check('undo brings back the cell and the cleared note', s.values[a] === 0 && (s.notes[rowMate] >> da & 1) === 1);
-  const givenInRow = s.puzzle.findIndex((v, i) => v && (i / 9 | 0) === (a / 9 | 0));
-  await cell(a).click(); // undo left it selected, this deselects
-  await cell(a).click(); await key(s.puzzle[givenInRow]).click();
-  check('a digit that repeats in its row is marked red', await cell(a).evaluate(e => e.classList.contains('bad')) && await cell(givenInRow).evaluate(e => e.classList.contains('bad')));
+  /* A starting digit that shares a row, column or box with the cell. (A row can have no starting digits at all, which
+     is what made this step time out once in about fifty runs when it only looked along the row.) */
+  const givenInRow = s.puzzle.findIndex((v, i) => v && i !== a && ((i / 9 | 0) === (a / 9 | 0) || i % 9 === a % 9 || ((i / 27 | 0) === (a / 27 | 0) && ((i % 9) / 3 | 0) === ((a % 9) / 3 | 0))));
+  await pick(a); await key(s.puzzle[givenInRow]).click();
+  check('a digit that repeats in its row, column or box is marked red', await cell(a).evaluate(e => e.classList.contains('bad')) && await cell(givenInRow).evaluate(e => e.classList.contains('bad')));
   await page.click('#eraseBtn'); s = await st(); check('erase empties the cell', s.values[a] === 0);
-  await cell(givenInRow).click(); await key(9).click(); s = await st();
+  await pick(givenInRow); await key(9).click(); s = await st();
   check('a starting digit cannot be changed', s.values[givenInRow] === s.puzzle[givenInRow]);
   const other = empties.find(i => i !== a && i !== rowMate && s.solution[i] !== da);
-  await cell(other).click(); await key(s.solution[other]).click();
+  await pick(other); await key(s.solution[other]).click();
   await page.reload(); await page.waitForSelector('.cell'); s = await st();
   check('the game in progress is still there after closing and reopening', s.values[other] === s.solution[other] && (s.notes[rowMate] >> da & 1) === 1);
   { // redo, coming back to a game, and showing what's possible
     const s0 = await st(), y = empties.find(i => !s0.values[i] && i !== rowMate);
-    await cell(y).click(); await key(s0.solution[y]).click(); await page.click('#undoBtn');
+    await pick(y); await key(s0.solution[y]).click(); await page.click('#undoBtn');
     const u = await st(); await page.click('#redoBtn'); const r = await st();
     check('redo puts back what undo took away', u.values[y] === 0 && r.values[y] === s0.solution[y] && await page.isDisabled('#redoBtn'));
     await page.click('#undoBtn');
@@ -104,15 +109,17 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   }
   { // tidy notes: a setting, on by default
     const s0 = await st(), free = empties.filter(i => !s0.values[i] && !s0.notes[i]);
-    const c1 = free[0], d1 = s0.solution[c1], mate = free.find(i => i !== c1 && (i / 9 | 0) === (c1 / 9 | 0)) || free.find(i => i !== c1 && i % 9 === c1 % 9);
+    let c1 = -1, mate = -1;                                 // an empty cell that has another empty cell in its row or column
+    for (const a of free) { const m = free.find(i => i !== a && ((i / 9 | 0) === (a / 9 | 0) || i % 9 === a % 9)); if (m !== undefined) { c1 = a; mate = m; break; } }
+    const d1 = s0.solution[c1];
     await page.click('#menuBtn'); const onByDefault = await page.isChecked('#tidyToggle'); await page.uncheck('#tidyToggle'); await page.click('#closeBtn');
-    await page.click('#notesBtn'); await cell(mate).click(); await key(d1).click(); await page.click('#notesBtn');
-    await cell(c1).click(); await key(d1).click();
+    await page.click('#notesBtn'); await pick(mate); await key(d1).click(); await page.click('#notesBtn');
+    await pick(c1); await key(d1).click();
     const off = await st();
     check('with tidy switched off, placing a digit leaves my notes alone', onByDefault && off.values[c1] === d1 && (off.notes[mate] >> d1 & 1) === 1);
     await page.click('#undoBtn');
     await page.click('#menuBtn'); await page.check('#tidyToggle'); await page.click('#closeBtn');
-    await cell(c1).click(); await cell(c1).click(); await key(d1).click();
+    await pick(c1); await key(d1).click();
     const on = await st();
     check('with tidy switched on, the same move clears that note', on.values[c1] === d1 && on.notes[mate] === 0);
     await page.click('#undoBtn'); await page.click('#undoBtn');
@@ -123,7 +130,6 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     const open = a => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => !s0.values.some((v, j) => v === d && sees(a, j)));
     let c1 = -1, mate = -1, dA = 0, dB = 0;                      // two empty cells in one row that both still allow the same two digits
     for (const a of free) { for (const b2 of free) { if (a === b2 || (a / 9 | 0) !== (b2 / 9 | 0)) continue; const both = open(a).filter(d => open(b2).includes(d)); if (both.length >= 2) { c1 = a; mate = b2; dA = both[0]; dB = both[1]; break; } } if (c1 >= 0) break; }
-    const pick = async i => { if ((await st()).sel !== i) await cell(i).click(); };   // tapping the selected cell would deselect it
     await page.click('#notesBtn');
     await pick(mate); await key(dA).click(); await key(dB).click();
     await pick(c1); await key(dA).click(); await key(dB).click();
@@ -145,13 +151,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     const s0 = await st(), c = empties.find(i => !s0.values[i] && !s0.notes[i]);
     const sees = (a, j) => a !== j && ((j / 9 | 0) === (a / 9 | 0) || j % 9 === a % 9 || ((j / 27 | 0) === (a / 27 | 0) && ((j % 9) / 3 | 0) === ((a % 9) / 3 | 0)));
     const ok = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => !s0.values.some((v, j) => v === d && sees(c, j))), d1 = ok[0], d2 = ok[1] || ok[0];
-    if ((await st()).sel !== c) await cell(c).click();
+    await pick(c);
     await key(d1).click(); await page.click('#notesBtn'); await key(d2).click();
     const a1 = await st();
     check('with Notes on, tapping a digit on a filled cell swaps the digit for that note', a1.values[c] === 0 && a1.notes[c] === (1 << d2));
     await page.click('#undoBtn'); const a2 = await st();
     check('one Undo brings the digit back', a2.values[c] === d1 && a2.notes[c] === 0);
-    const given = s0.puzzle.findIndex(v => v > 0); await cell(given).click(); await key(d2).click(); const a3 = await st();
+    const given = s0.puzzle.findIndex(v => v > 0); await pick(given); await key(d2).click(); const a3 = await st();
     check('a starting digit is still never changed, in Notes mode too', a3.values[given] === s0.puzzle[given]);
     await page.click('#notesBtn'); await page.click('#undoBtn');
     const a4 = await st(); if (a4.values.join('') !== s0.values.join('') || a4.notes.join() !== s0.notes.join()) console.log('NOTE: board not restored after notes-swap block');
@@ -206,9 +212,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     await page.click('#nudgeClose');
     // a wrong digit: the nudge says so instead of building on it
     const x = empties.find(i => !before.values[i] && i !== rowMate), wrongD = before.solution[x] % 9 + 1;
-    await cell(x).click(); await key(wrongD).click(); await page.click('#menuBtn'); await page.click('#hintBtn');
+    await pick(x); await key(wrongD).click(); await page.click('#menuBtn'); await page.click('#hintBtn');
     check('with a wrong digit on the board, the nudge says a digit is wrong', /wrong/.test(await page.textContent('#nudgeText')));
-    await cell(x).click(); await page.click('#eraseBtn');
+    await pick(x); await page.click('#eraseBtn');
     check('making a move closes the nudge', !(await page.isVisible('#nudge')));
     await page.click('#menuBtn'); await page.click('#clearBtn'); const one = await st();
     check('Clear needs a second tap', one.values[other] === one.solution[other] && /Tap again/.test(await page.textContent('#clearBtn')));
@@ -220,7 +226,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     await page.click('#resumeBtn');
   }
   await page.screenshot({ path: path.join(__dirname, 'shots', 'phone-light-midgame.png') });
-  for (const i of empties) { if ((await st()).values[i] === s.solution[i]) continue; await cell(i).click(); await key(s.solution[i]).click(); }
+  for (const i of empties) { if ((await st()).values[i] === s.solution[i]) continue; await pick(i); await key(s.solution[i]).click(); }
   check('filling in the last digit shows Solved', await page.isVisible('#result') && !(await page.isVisible('#pad')), await page.textContent('#resultLine'));
   await page.screenshot({ path: path.join(__dirname, 'shots', 'phone-light-solved.png') });
   {
