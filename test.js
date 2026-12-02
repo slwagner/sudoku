@@ -117,6 +117,30 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     check('with tidy switched on, the same move clears that note', on.values[c1] === d1 && on.notes[mate] === 0);
     await page.click('#undoBtn'); await page.click('#undoBtn');
   }
+  { // a wrong digit that is replaced or erased gives back the notes it took
+    const s0 = await st(), free = empties.filter(i => !s0.values[i] && !s0.notes[i]);
+    const sees = (a, j) => a !== j && ((j / 9 | 0) === (a / 9 | 0) || j % 9 === a % 9 || ((j / 27 | 0) === (a / 27 | 0) && ((j % 9) / 3 | 0) === ((a % 9) / 3 | 0)));
+    const open = a => [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(d => !s0.values.some((v, j) => v === d && sees(a, j)));
+    let c1 = -1, mate = -1, dA = 0, dB = 0;                      // two empty cells in one row that both still allow the same two digits
+    for (const a of free) { for (const b2 of free) { if (a === b2 || (a / 9 | 0) !== (b2 / 9 | 0)) continue; const both = open(a).filter(d => open(b2).includes(d)); if (both.length >= 2) { c1 = a; mate = b2; dA = both[0]; dB = both[1]; break; } } if (c1 >= 0) break; }
+    const pick = async i => { if ((await st()).sel !== i) await cell(i).click(); };   // tapping the selected cell would deselect it
+    await page.click('#notesBtn');
+    await pick(mate); await key(dA).click(); await key(dB).click();
+    await pick(c1); await key(dA).click(); await key(dB).click();
+    await page.click('#notesBtn');
+    await pick(c1); await key(dA).click();
+    const placed = await st();
+    await key(dB).click(); const swapped = await st();
+    check('replacing a digit puts back the note the first digit took from its neighbour', (placed.notes[mate] >> dA & 1) === 0 && (swapped.notes[mate] >> dA & 1) === 1 && (swapped.notes[mate] >> dB & 1) === 0 && swapped.values[c1] === dB);
+    await page.click('#eraseBtn'); const erased = await st();
+    check('erasing a digit puts back its neighbour\'s note and the cell\'s own notes', erased.values[c1] === 0 && (erased.notes[mate] >> dB & 1) === 1 && (erased.notes[mate] >> dA & 1) === 1 && (erased.notes[c1] >> dA & 1) === 1 && (erased.notes[c1] >> dB & 1) === 1);
+    for (let k = 0; k < 3; k++) await page.click('#undoBtn');
+    const undone = await st(); for (let k = 0; k < 3; k++) await page.click('#redoBtn'); const redone = await st();
+    check('undo and redo still step through those moves exactly', undone.values[c1] === 0 && (undone.notes[mate] >> dA & 1) === 1 && redone.notes.join() === erased.notes.join() && redone.values.join('') === erased.values.join(''));
+    for (let k = 0; k < 7; k++) await page.click('#undoBtn');
+    const clean = await st();
+    check('undoing all of it returns the board to where it was', clean.notes.join() === s0.notes.join() && clean.values.join('') === s0.values.join(''));
+  }
   { // a new game starts from the defaults; an old game keeps its own switches
     const idBefore = await page.evaluate(() => window.__sudoku.state().id);
     await page.click('#notesBtn'); await page.check('#autoToggle');

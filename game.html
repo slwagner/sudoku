@@ -447,6 +447,7 @@ function normalize(g) {
   g.hinted = Array.isArray(g.hinted) ? g.hinted : []; g.redo = Array.isArray(g.redo) ? g.redo : [];
   g.excl = Array.isArray(g.excl) && g.excl.length === 81 ? g.excl : new Array(81).fill(0);
   g.log = Array.isArray(g.log) ? g.log : [];
+  g.tidied = Array.isArray(g.tidied) && g.tidied.length === 81 ? g.tidied : new Array(81).fill(null);
   g.known = Array.isArray(g.known) ? g.known : []; g.timed = Array.isArray(g.timed) ? g.timed : [];
   if (typeof g.auto !== 'boolean') g.auto = !!settings.auto;   /* games saved before this was per game take the old device-wide switch */
   g.hints = g.hints | 0; g.sel = -1; g.focus = 0; g.nudge = null; g.lastPlace = null;
@@ -502,7 +503,21 @@ function save() {
   if (saveFailed !== !ok) { saveFailed = !ok; const w = $('saveWarn'); if (w) w.hidden = ok; }
 }
 const editable = i => !S.puzzle[i] && !S.hinted.includes(i);
-const snap = i => ({ i, v: S.values[i], n: S.notes[i], x: S.excl[i] });
+const snap = i => ({ i, v: S.values[i], n: S.notes[i], x: S.excl[i], z: S.tidied[i] || null });
+/* Placing a digit wipes the cell's own notes and, with tidy on, takes that digit out of notes nearby. S.tidied[cell]
+   remembers exactly what was taken ({ d, own, cells }) so that removing or replacing the digit puts it all back. */
+function untidy(i, changes, seen, emptied) {
+  const rec = S.tidied[i];
+  if (!rec) return 0;
+  for (const p of rec.cells) {
+    if (S.values[p] || (S.notes[p] >> rec.d & 1) || PEERS[p].some(q => q !== i && S.values[q] === rec.d)) continue;   // still ruled out by another digit
+    if (!seen.has(p)) { seen.add(p); changes.push(snap(p)); }
+    S.notes[p] |= 1 << rec.d;
+  }
+  S.tidied[i] = null;
+  if (emptied && !S.notes[i]) S.notes[i] = rec.own;
+  return rec.own;
+}
 /* Every change the player makes goes on the undo list; a new change clears the redo list. */
 function remember(changes) { S.undo.push(changes); if (S.undo.length > 1000) S.undo.shift(); S.redo = []; }
 /* What is written small in a cell: the player's own notes, or everything still possible when that setting is on. */
@@ -735,14 +750,17 @@ function enter(d) {
       remember([snap(i)]); S.excl[i] ^= 1 << d;
     } else { remember([snap(i)]); S.notes[i] ^= 1 << d; }
   } else {
-    const changes = [snap(i)];
-    if (S.values[i] === d) S.values[i] = 0;
+    const changes = [snap(i)], seen = new Set([i]);
+    if (S.values[i] === d) { S.values[i] = 0; untidy(i, changes, seen, true); }
     else {
       logPlace(i, d);
       if (d === S.solution[i]) recordPace(i, d);
+      const own = S.values[i] ? untidy(i, changes, seen, false) : S.notes[i];   // replacing a digit first puts back what the old one took
       S.values[i] = d; S.notes[i] = 0;
+      const rec = { d, own: own || 0, cells: [] };
       /* Tidy: take this digit out of the player's notes in the same row, column and box. A setting, on by default. */
-      if (settings.tidy) for (const p of PEERS[i]) if (S.notes[p] & (1 << d)) { changes.push(snap(p)); S.notes[p] &= ~(1 << d); }
+      if (settings.tidy) for (const p of PEERS[i]) if (S.notes[p] & (1 << d)) { if (!seen.has(p)) { seen.add(p); changes.push(snap(p)); } S.notes[p] &= ~(1 << d); rec.cells.push(p); }
+      S.tidied[i] = rec;
     }
     remember(changes);
   }
@@ -753,17 +771,19 @@ function erase() {
   const i = S.sel;
   const small = S.auto ? S.excl[i] : S.notes[i];
   if (i < 0 || !editable(i) || (!S.values[i] && !small)) return;
-  remember([snap(i)]); logEvent('x');
+  const changes = [snap(i)];
+  logEvent('x');
   S.nudge = null;
-  if (S.values[i]) S.values[i] = 0;
+  if (S.values[i]) { S.values[i] = 0; untidy(i, changes, new Set([i]), true); }   // the digit goes, and the notes it took come back
   else if (S.auto) S.excl[i] = 0; else S.notes[i] = 0;
+  remember(changes);
   afterMove();
 }
 function step(from, to) {
   if (S.done || paused || busy || !from.length) return;
   const changes = from.pop(), now = changes.map(c => snap(c.i));
   logEvent(from === S.undo ? 'u' : 'r');
-  for (const c of changes) if (editable(c.i)) { S.values[c.i] = c.v; S.notes[c.i] = c.n; S.excl[c.i] = c.x | 0; }
+  for (const c of changes) if (editable(c.i)) { S.values[c.i] = c.v; S.notes[c.i] = c.n; S.excl[c.i] = c.x | 0; S.tidied[c.i] = c.z || null; }
   to.push(now);
   S.sel = changes[0].i; S.focus = 0; S.nudge = null;
   afterMove();
@@ -781,7 +801,7 @@ function afterMove() {
 function clearPuzzle() {
   if (S.done || busy) return;
   const changes = [];
-  for (let i = 0; i < 81; i++) if (editable(i) && (S.values[i] || S.notes[i] || S.excl[i])) { changes.push(snap(i)); S.values[i] = 0; S.notes[i] = 0; S.excl[i] = 0; }
+  for (let i = 0; i < 81; i++) if (editable(i) && (S.values[i] || S.notes[i] || S.excl[i])) { changes.push(snap(i)); S.tidied[i] = null; S.values[i] = 0; S.notes[i] = 0; S.excl[i] = 0; }
   if (!changes.length) return;
   remember(changes); logEvent('c');
   S.sel = -1; S.focus = 0; S.nudge = null; paused = false;
