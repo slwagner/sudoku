@@ -611,6 +611,7 @@ async function syncNow() {
       if ((!g.done && !moves) || sent >= 25) continue;
       const was = sync.sent[g.id], stamp = g.done ? 'done' : String(moves);
       if (was && was.v === stamp) continue;
+      syncNote = 'Sending game ' + (sent + 1) + '. You can keep playing.'; drawSync();
       const sha = await putFile('plays/' + sync.device + '/' + g.id + '.json', JSON.stringify(gameRecord(g)), was && was.sha);
       sync.sent[g.id] = { v: stamp, sha }; store.set(K_SYNC, sync); sent++;
     }
