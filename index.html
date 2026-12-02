@@ -180,6 +180,8 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .quiet { margin: 0; color: var(--muted); font-size: 14px; }
 .syncBox { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--key-edge); padding-top: 10px; }
 .syncBox h2 { font-size: 16px; }
+.masked { -webkit-text-security: disc; }
+.sheet { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .syncBox input { font: inherit; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid var(--key-edge); background: var(--key); color: var(--ink); min-width: 0; }
 .exportBox { width: 100%; height: 90px; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; color: var(--ink); background: var(--key); border: 1px solid var(--key-edge); border-radius: 8px; padding: 6px; }
 .level {
@@ -274,14 +276,14 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       <label class="quiet" for="syncRepo">Private repository</label>
       <input id="syncRepo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label class="quiet" for="syncToken">Access token for that repository only</label>
-      <input id="syncToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
+      <input id="syncToken" class="masked" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore placeholder="Paste it here">
       <div class="sheetActions">
         <button class="plain small" id="syncSave" type="button">Save and send</button>
         <button class="plain small" id="syncOff" type="button" hidden>Turn off and forget the token</button>
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-02 05:32 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-02 05:35 UTC</p>
   </div>
 </div>
 
@@ -1610,7 +1612,11 @@ function start() {
     /* Saving a token again for the same repository keeps the record of what was already sent, so nothing is uploaded twice. */
     const same = sync && sync.repo === repo;
     sync = { token, repo, device: (sync && sync.device) || 'd' + Math.random().toString(36).slice(2, 8), sent: same ? sync.sent || {} : {}, paceSha: same ? sync.paceSha : undefined };
-    store.set(K_SYNC, sync); $('syncToken').value = ''; syncNote = 'Saved. Sending now.'; drawSync(); syncNow();
+    store.set(K_SYNC, sync); $('syncToken').value = ''; syncNote = 'Saved. Sending now.'; drawSync();
+    /* Put the keyboard away and settle the page before anything else. On an iPhone home-screen app, a keyboard left
+       half-dismissed over a scrolling panel can leave the screen deaf to touch. Not a password field for the same reason. */
+    $('syncToken').blur(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    setTimeout(() => { window.scrollTo(0, 0); syncNow(); }, 300);
   });
   $('syncOff').addEventListener('click', () => { sync = null; store.del(K_SYNC); syncNote = ''; drawSync(); });
   setInterval(() => {
