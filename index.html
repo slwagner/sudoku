@@ -281,7 +281,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-02 04:58 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-02 05:12 UTC</p>
   </div>
 </div>
 
@@ -1210,17 +1210,19 @@ async function syncNow() {
   try {
     let sent = 0;
     for (const g of games.slice().sort((a, b) => a.updated - b.updated)) {
-      if (!g.log || !g.log.length || sent >= 12) continue;
-      const was = sync.sent[g.id], stamp = g.done ? 'done' : String(g.log.length);
+      /* Finished games always go, even ones played before logging existed (they still carry level, time and nudges). */
+      const moves = g.log ? g.log.length : 0;
+      if ((!g.done && !moves) || sent >= 25) continue;
+      const was = sync.sent[g.id], stamp = g.done ? 'done' : String(moves);
       if (was && was.v === stamp) continue;
       const sha = await putFile('plays/' + sync.device + '/' + g.id + '.json', JSON.stringify(gameRecord(g)), was && was.sha);
       sync.sent[g.id] = { v: stamp, sha }; store.set(K_SYNC, sync); sent++;
     }
-    if (sent) {
+    if (sent || !sync.paceSha) {                 /* the first run always writes this file, so a bad token shows up straight away */
       const sha = await putFile('plays/' + sync.device + '/pace.json', JSON.stringify({ device: sync.device, at: Date.now(), version: (($('ver') || {}).textContent || ''), pace, settings }), sync.paceSha);
       sync.paceSha = sha; store.set(K_SYNC, sync);
     }
-    syncNote = 'Sending is on. Last checked ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (sent ? ', sent ' + sent + (sent === 1 ? ' game.' : ' games.') : ', nothing new.');
+    syncNote = 'Sending is on. Last checked ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (sent ? ', sent ' + sent + (sent === 1 ? ' game.' : ' games.') : ', nothing new.') + ' ' + Object.keys(sync.sent).length + ' in total.';
   } catch (e) { syncNote = 'Could not send: ' + (e && e.message ? e.message : 'no connection') + '.'; }
   syncing = false; drawSync();
 }
