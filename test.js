@@ -230,6 +230,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     check('with a token saved, each logged game is written to the private repository as its own file', games.length >= 1 && puts.every(c => c.auth === 'Bearer test-token-123' && c.url.includes('/repos/slwagner/claude-create-test/contents/plays/')) && !!one && Array.isArray(one.log) && one.puzzle.length === 81, puts.length + ' files; ' + (await page.textContent('#syncNote')));
     const before = calls.length; await page.click('#closeBtn'); await page.click('#menuBtn'); await page.waitForTimeout(700);
     check('a game that has not changed is not sent again', calls.length === before);
+    await page.click('#closeBtn'); await page.click('#menuBtn'); await page.fill('#syncToken', 'test-token-123'); await page.click('#syncSave'); await page.waitForTimeout(900);
+    check('saving the same token a second time does not upload everything again', calls.filter(c => c.method === 'PUT').length === puts.length, (calls.filter(c => c.method === 'PUT').length - puts.length) + ' extra uploads');
     await page.click('#syncOff'); const stored = await page.evaluate(() => localStorage.getItem('sudoku.sync.v1'));
     const n2 = calls.length; await page.click('#closeBtn'); await page.click('#menuBtn'); await page.waitForTimeout(500); await page.click('#closeBtn');
     check('turning it off forgets the token and stops sending', stored === null && calls.length === n2);
