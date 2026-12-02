@@ -19,6 +19,9 @@
 :root {
   --bg: #edf0f5;
   --board: #ffffff;
+  --grid: #263247;
+  --num: #667085;
+  --bar: #d9e2f2;
   --ink: #17202e;
   --muted: #667085;
   --line: #b4bdcd;
@@ -40,15 +43,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #10141b; --board: #171d27; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
-    --line-strong: #7c889e; --block: #05070a; --pen: #8fb0ff; --sel: #2f4b8f; --word: #283449;
+    --bg: #10141b; --board: #323e54; --grid: #0b0e14; --num: #c3ccdb; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
+    --line-strong: #7c889e; --block: #05070a; --pen: #c2d4ff; --sel: #5b84e6; --word: #47608f; --bar: #283449;
     --bad: #ff8080; --bad-bg: #4b2229; --key: #1b222e; --key-edge: #2e3849; --on: #e8ecf3;
     --on-ink: #10141b; --scrim: rgba(0, 0, 0, .6); --good: #56d3b8; --good-bg: #16372f; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #10141b; --board: #171d27; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
-  --line-strong: #7c889e; --block: #05070a; --pen: #8fb0ff; --sel: #2f4b8f; --word: #283449;
+  --bg: #10141b; --board: #323e54; --grid: #0b0e14; --num: #c3ccdb; --ink: #e8ecf3; --muted: #8e99ad; --line: #3a465a;
+  --line-strong: #7c889e; --block: #05070a; --pen: #c2d4ff; --sel: #5b84e6; --word: #47608f; --bar: #283449;
   --bad: #ff8080; --bad-bg: #4b2229; --key: #1b222e; --key-edge: #2e3849; --on: #e8ecf3;
   --on-ink: #10141b; --scrim: rgba(0, 0, 0, .6); --good: #56d3b8; --good-bg: #16372f; color-scheme: dark;
 }
@@ -85,7 +88,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 }
 .board {
   container-type: inline-size; display: grid; aspect-ratio: 1;
-  background: var(--line-strong); border: 2px solid var(--line-strong); border-radius: 6px; overflow: hidden; gap: 1px;
+  background: var(--grid); border: 2px solid var(--line-strong); border-radius: 6px; overflow: hidden; gap: 1px;
 }
 .cell {
   border: 0; border-radius: 0; background: var(--board); padding: 0; margin: 0; min-width: 0; min-height: 0;
@@ -96,7 +99,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .board.n11 .cell { font-size: 18px; font-size: 5.4cqw; }
 .cell b { font-weight: 600; padding-top: 18%; }
 .cell i {
-  position: absolute; top: 4%; left: 7%; font-style: normal; font-weight: 500; color: var(--muted);
+  position: absolute; top: 4%; left: 7%; font-style: normal; font-weight: 500; color: var(--num);
   font-size: 9px; font-size: max(8px, 2.5cqw); line-height: 1; font-variant-numeric: tabular-nums;
 }
 .board.n11 .cell i { font-size: 8px; font-size: max(7.5px, 2.2cqw); }
@@ -124,7 +127,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 }
 .cover p { margin: 0; color: var(--muted); }
 
-.clue { display: grid; grid-template-columns: 44px 1fr 44px; align-items: stretch; background: var(--word); border-radius: 12px; min-height: 60px; }
+.clue { display: grid; grid-template-columns: 44px 1fr 44px; align-items: stretch; background: var(--bar); border-radius: 12px; min-height: 60px; }
 .clue button { border: 0; background: none; padding: 0; }
 .clue .step { display: grid; place-items: center; color: var(--ink); }
 .clue .step svg { width: 12px; height: 18px; }
@@ -163,7 +166,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
   padding: 7px 6px; border-radius: 8px; font-size: 14px; line-height: 1.3; min-height: 36px;
 }
 .lists button b { font-variant-numeric: tabular-nums; text-align: right; }
-.lists button.cur { background: var(--word); }
+.lists button.cur { background: var(--bar); }
 .lists button.full { color: var(--muted); }
 
 .scrim { position: fixed; inset: 0; background: var(--scrim); display: grid; align-items: end; z-index: 20; }
@@ -264,7 +267,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
     <div class="help"><button class="tool" data-act="clear" data-confirm="Clear it all?" type="button">Clear this puzzle</button></div>
     </details>
     <p class="small">Every puzzle is kept on this device as you leave it. Nothing is loaded from the internet.</p>
-    <p class="small" id="version">Version 2026-12-01 10:05 UTC</p>
+    <p class="small" id="version">Version 2026-12-02 04:49 UTC</p>
   </div>
 </div>
 
@@ -447,7 +450,8 @@ function show(list) {
 
 // ---------- drawing ----------
 function buildBoard() {
-  const b = $('board'); b.className = 'board n' + pz.n; b.style.gridTemplateColumns = `repeat(${pz.n}, 1fr)`; b.textContent = '';
+  // rows are set as well as columns: without them Safari made the first row tall
+  const b = $('board'); b.className = 'board n' + pz.n; b.style.gridTemplateColumns = `repeat(${pz.n}, 1fr)`; b.style.gridTemplateRows = `repeat(${pz.n}, 1fr)`; b.textContent = '';
   pz.cells.forEach((ch, i) => {
     const el = document.createElement(ch === '#' ? 'div' : 'button');
     el.className = 'cell' + (ch === '#' ? ' block' : ''); el.dataset.i = i;

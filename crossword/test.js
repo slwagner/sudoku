@@ -173,6 +173,22 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
     await page.setViewportSize({ width: 390, height: 664 }); await page.evaluate(() => window.__crossword.open(0));
   }
 
+  // 6c. dark mode is easy to read: empty squares stand well clear of black squares, and every row is the same height
+  {
+    const dctx = await browser.newContext({ ...devices['iPhone 13'], colorScheme: 'dark' }), dp = await dctx.newPage();
+    await dp.goto(base); await dp.waitForSelector('.cell');
+    const d = await dp.evaluate(() => { const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (x, y) => { const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p); return (hi + 0.05) / (lo + 0.05); };
+      const bg = el => getComputedStyle(el).backgroundColor, q = sel => document.querySelector(sel);
+      const empty = [...document.querySelectorAll('button.cell')].find(c => !c.classList.contains('sel') && !c.classList.contains('word'));
+      const hs = [...document.querySelectorAll('.cell')].map(c => Math.round(c.getBoundingClientRect().height));
+      return { block: ratio(bg(empty), bg(q('.cell.block'))), sel: ratio(bg(q('.cell.sel')), bg(empty)), word: ratio(bg(q('.cell.word')), bg(empty)), num: ratio(getComputedStyle(q('.cell i')).color, bg(empty)), pen: ratio(getComputedStyle(empty).color, bg(empty)), rows: Math.max(...hs) - Math.min(...hs) }; });
+    check('in dark mode an empty square is clearly lighter than a black square, and the selected square and word stand out', d.block >= 1.7 && d.sel >= 1.9 && d.word >= 1.35, `square to black ${d.block.toFixed(2)}:1, selected ${d.sel.toFixed(2)}:1, word ${d.word.toFixed(2)}:1`);
+    check('in dark mode letters and clue numbers are easy to read on a square', d.pen >= 7 && d.num >= 6, `letters ${d.pen.toFixed(1)}:1, numbers ${d.num.toFixed(1)}:1`);
+    check('every row of the grid is the same height', d.rows <= 1);
+    await dp.screenshot({ path: require('path').join(__dirname, 'shots', 'dark-contrast.png') }); await dctx.close();
+  }
+
   // 7. a damaged save is copied aside, not overwritten
   await ctx.addInitScript(() => { try { if (localStorage.getItem('test.break')) { localStorage.removeItem('test.break'); localStorage.setItem('crossword.v1', '{broken'); } } catch (e) {} });
   await page.evaluate(() => localStorage.setItem('test.break', '1'));
