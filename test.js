@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
   const requests = [], errors = [];
   page.on('request', r => requests.push(r.url()));
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !(m.location().url || '').startsWith('https://api.github.com/')) errors.push(m.text()); });   // the refused-token checks make GitHub's stand-in answer 403 on purpose
   await page.goto(base);
   await page.waitForSelector('.cell');
 
