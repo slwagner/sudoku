@@ -281,7 +281,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-02 05:30 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-02 05:32 UTC</p>
   </div>
 </div>
 
@@ -1607,7 +1607,9 @@ function start() {
   $('syncSave').addEventListener('click', () => {
     const token = $('syncToken').value.trim(), repo = $('syncRepo').value.trim();
     if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { $('syncNote').textContent = 'Paste the token, and check the repository reads owner/name.'; return; }
-    sync = { token, repo, device: (sync && sync.device) || 'd' + Math.random().toString(36).slice(2, 8), sent: {} };
+    /* Saving a token again for the same repository keeps the record of what was already sent, so nothing is uploaded twice. */
+    const same = sync && sync.repo === repo;
+    sync = { token, repo, device: (sync && sync.device) || 'd' + Math.random().toString(36).slice(2, 8), sent: same ? sync.sent || {} : {}, paceSha: same ? sync.paceSha : undefined };
     store.set(K_SYNC, sync); $('syncToken').value = ''; syncNote = 'Saved. Sending now.'; drawSync(); syncNow();
   });
   $('syncOff').addEventListener('click', () => { sync = null; store.del(K_SYNC); syncNote = ''; drawSync(); });
