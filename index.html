@@ -283,7 +283,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-02 15:13 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-07 14:18 UTC</p>
   </div>
 </div>
 
@@ -986,13 +986,52 @@ function makeEngine(SV, rng) {
      5 + pointing, 8 + claiming and pairs, 13 + triples, quads, X-Wing. tier = grade the finished puzzle must have. */
   const LEVELS = {
     easy:    { name: 'Easy',    note: 'one place in a box',  allow: 2,  clues: 38, ok: () => true },
-    medium:  { name: 'Medium',  note: 'needs pointing',      allow: 5,  clues: 24, ok: c => { const n = c[TECHS[4]] || 0; return n >= 1 && n <= 5; } },
+    /* Medium was made gentler on 7 Dec 2026 from the owner's own play history: exactly one place where something has to be
+       ruled out before a digit can go in, that place takes at most two ruling-out steps, and in the first half of the
+       solve there are at most three moments where only a single cell on the whole board can be filled. About a third of
+       the puzzles the old rule accepted pass, and so do about a third of a large sample of newspaper Mediums. */
+    medium:  { name: 'Medium',  note: 'needs pointing',      allow: 5,  clues: 24, ok: c => { const n = c[TECHS[4]] || 0; return n >= 1 && n <= 5; },
+               shape: s => s.stops === 1 && s.run <= 2 && s.oneWayEarly <= 3 },
     hard:    { name: 'Hard',    note: 'pairs or claiming',         allow: 8,  clues: 23, ok: c => used(c, 5, 8) >= 1 && used(c, 4, 8) >= 4 },
     harder:  { name: 'Harder',  note: 'triples, X-Wing',     allow: 13, clues: 23, ok: c => used(c, 8, 13) >= 1 },
     hardest: { name: 'Hardest', note: 'wings, swordfish',    tier: 5, work: 5 },
     extreme: { name: 'Extreme', note: 'chains',              tier: 6, work: 6 }
   };
   /* One try at a puzzle of this level. Returns { puzzle, solution, level, fits }. */
+  /* How many cells a simple step (a single) could fill right now. */
+  function openSingles(cand) {
+    const only = (ui, j, b) => SV.UNITS[ui].every(c => c === j || !(cand[c] & b));
+    let open = 0;
+    for (let j = 0; j < 81; j++) {
+      const m = cand[j];
+      if (!m) continue;
+      if (!(m & (m - 1))) { open++; continue; }
+      for (let x = 1; x <= 9; x++) if ((m >> x & 1) && (only(18 + boxOf(j), j, 1 << x) || only(j / 9 | 0, j, 1 << x) || only(9 + (j % 9), j, 1 << x))) { open++; break; }
+    }
+    return open;
+  }
+  /* The shape of a puzzle's solving path, walked the way the solver does it (easiest step first):
+     stops       how many times something must be ruled out before any digit can go in
+     run         the longest such stretch of ruling-out steps
+     firstAt     how many cells are still empty at the first stop
+     oneWayEarly in the first half of the digits, how often only one cell on the board can be filled
+     oneWay      the same over the whole solve */
+  function shape(puzzle) {
+    const v = puzzle.slice(), cand = SV.initCandidates(v), opens = [];
+    let left = 0, stops = 0, run = 0, chain = 0, firstAt = 0, guard = 0;
+    for (let i = 0; i < 81; i++) if (!v[i]) left++;
+    while (left && guard++ < 500) {
+      const st = SV.nextStep(v, cand);
+      if (!st) break;
+      if (st.place) { opens.push(openSingles(cand)); left -= st.place.length; chain = 0; }
+      else { if (!chain) { stops++; if (stops === 1) firstAt = left; } chain++; if (chain > run) run = chain; }
+      SV.applyStep(v, cand, st);
+    }
+    const half = opens.length >> 1;
+    let oneWayEarly = 0, oneWay = 0;
+    opens.forEach((a, k) => { if (a <= 1) { oneWay++; if (k < half) oneWayEarly++; } });
+    return { stops, run, firstAt, oneWayEarly, oneWay, solved: left === 0 };
+  }
   function attempt(level) {
     const L = LEVELS[level];
     const seed = new Array(81).fill(0);
@@ -1008,7 +1047,7 @@ function makeEngine(SV, rng) {
       if (ok) clues--; else puzzle[i] = keep;
     }
     let fits;
-    if (L.allow) fits = L.ok(solveWith(puzzle, L.allow)) && clues <= L.clues + 3;
+    if (L.allow) fits = L.ok(solveWith(puzzle, L.allow)) && clues <= L.clues + 3 && (!L.shape || L.shape(shape(puzzle)));
     else { const g = SV.grade(puzzle); fits = g.tier === L.tier && used(g.counts, 4, TECHS.length) >= L.work; }
     return { puzzle, solution, level, fits };
   }
@@ -1048,7 +1087,8 @@ function makeEngine(SV, rng) {
     /* What this puzzle needs, measured by the solver: hardest tier, and how many steps beyond the simple ones. */
     const gr = SV.grade(g.puzzle); let beyond = 0;
     TECHS.forEach((tech, k) => { if (k >= 4) beyond += gr.counts[tech] || 0; });
-    g.meta = { tier: gr.tier, beyond, steps: gr.steps, givens: g.puzzle.filter(Boolean).length };
+    const sh = shape(g.puzzle);
+    g.meta = { tier: gr.tier, beyond, steps: gr.steps, givens: g.puzzle.filter(Boolean).length, stops: sh.stops, run: sh.run, firstAt: sh.firstAt, oneWayEarly: sh.oneWayEarly, oneWay: sh.oneWay };
     return g;
   }
   const hasEntries = g => g.values.some((v, i) => v !== g.puzzle[i]) || g.notes.some(Boolean) || g.excl.some(Boolean);
@@ -1305,7 +1345,7 @@ function makeEngine(SV, rng) {
   }
 
   return { UNITS, PEERS, boxOf, bits, TECHS, LEVELS, TECH_TEXT,
-    search, solveWith, attempt, generate,
+    search, solveWith, attempt, generate, shape, openSingles,
     validSaved, normalize, newGame, touched, progress, hasEntries, isSolved, finish,
     editable, untidy, smallDigits, candidatesNow,
     enter, erase, undo, redo, clear,
