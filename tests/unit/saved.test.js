@@ -90,7 +90,7 @@ test('a new game does not share its board with the puzzle it was made from', () 
   assert.equal(g.puzzle[a], 0);
 });
 test('a new game records what its puzzle needs: hardest tier, steps beyond singles, starting digits', () => {
-  assert.deepEqual(game('easy').meta, { tier: 1, beyond: 0, steps: 43, givens: 38 });
+  assert.deepEqual(game('easy').meta, { tier: 1, beyond: 0, steps: 43, givens: 38, stops: 0, run: 0, firstAt: 0, oneWayEarly: 0, oneWay: 1 });
   const m = game('medium').meta;
   assert.equal(m.tier, 3); assert.ok(m.beyond >= 1); assert.equal(m.givens, 26);
 });

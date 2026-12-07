@@ -1,7 +1,7 @@
 /* The puzzle generator, on seeded puzzles: each level keeps its promise. Same seed, same puzzle, every run. */
 'use strict';
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { SV, engine } = require('../helpers.js');
+const { SV, engine, E, made } = require('../helpers.js');
 
 /* Five seeds per level. Harder is rare (about 1 try in 100), so its seeds are ones that get there in under half a second. */
 const SEEDS = { easy: [1, 2, 3, 4, 5], medium: [1, 2, 3, 4, 5], hard: [1, 2, 3, 4, 5], harder: [1, 4, 5, 8, 10], hardest: [1, 2, 3, 4, 5], extreme: [1, 2, 3, 4, 5] };
@@ -62,4 +62,30 @@ test('solving with only the simplest steps gets stuck on a medium puzzle and fin
   const E = engine(1), { made } = require('../helpers.js');
   assert.equal(E.solveWith(made('medium').puzzle, 4), null);
   assert.ok(E.solveWith(made('easy').puzzle, 2));
+});
+
+/* The gentler Medium (7 Dec 2026), set from the owner's play history. */
+test('medium has exactly one place where something must be ruled out before a digit can go in', () => {
+  for (const g of puzzles('medium')) assert.equal(E.shape(g.puzzle).stops, 1);
+});
+test('that one place on a medium takes at most two ruling-out steps', () => {
+  for (const g of puzzles('medium')) assert.ok(E.shape(g.puzzle).run <= 2);
+});
+test('a medium has at most three early moments where only one cell on the board can be filled', () => {
+  for (const g of puzzles('medium')) assert.ok(E.shape(g.puzzle).oneWayEarly <= 3);
+});
+test('the gentler rule holds across forty more seeds, not just the five above', () => {
+  for (let s = 6; s <= 45; s++) { const g = engine(s).generate('medium'), sh = E.shape(g.puzzle); assert.ok(g.fits && sh.stops === 1 && sh.run <= 2 && sh.oneWayEarly <= 3, 'seed ' + s + ' ' + JSON.stringify(sh)); }
+});
+test('shape: an easy puzzle has no ruling-out stops and is solved by the walk', () => {
+  const sh = E.shape(made('easy').puzzle);
+  assert.deepEqual([sh.stops, sh.run, sh.firstAt, sh.solved], [0, 0, 0, true]);
+});
+test('shape: the fixed medium puzzle measures the same every time', () => {
+  assert.deepEqual(E.shape(made('medium').puzzle), E.shape(made('medium').puzzle));
+  assert.equal(E.shape(made('medium').puzzle).solved, true);
+});
+test('a new game records the shape of its puzzle for the play log', () => {
+  const g = E.newGame('medium', engine(3).generate('medium'), { now: 1 });
+  for (const k of ['stops', 'run', 'firstAt', 'oneWayEarly', 'oneWay']) assert.equal(typeof g.meta[k], 'number', k);
 });
