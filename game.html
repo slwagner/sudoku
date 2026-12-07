@@ -407,7 +407,7 @@ let sync = store.get(K_SYNC, null), syncing = false, syncNote = '';
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 function gameRecord(g) {
   return { id: g.id, device: sync.device, level: g.level, started: g.started, last: g.updated, done: !!g.done, seconds: g.elapsed, nudges: g.hints,
-    filled: progress(g), puzzle: g.puzzle.join(''), solution: g.solution.join(''), needs: g.meta || null, log: g.log || [] };
+    filled: progress(g), puzzle: g.puzzle.join(''), solution: g.solution.join(''), needs: g.meta || null, noteTapsSinceLastDigit: g.noteTaps | 0, log: g.log || [] };
 }
 async function putFile(path, text, sha, again) {
   const url = 'https://api.github.com/repos/' + sync.repo + '/contents/' + path;

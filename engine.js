@@ -270,6 +270,8 @@ function makeEngine(SV, rng) {
     const log = g.log || (g.log = []);
     if (log.length >= 800) return;
     const e = { t: g.elapsed, i, d, ok: d === g.solution[i] ? 1 : 0, s: g.auto ? 'p' : g.notes.some(Boolean) ? 'n' : '' };
+    /* np: note taps since the last digit, so time spent writing notes can be told apart from time spent looking. */
+    if (g.noteTaps) { e.np = g.noteTaps; g.noteTaps = 0; }
     if (!g.values.some((v, k) => v && v !== g.solution[k])) {
       const cand = SV.initCandidates(g.values), bit = 1 << d;
       const only = (ui, j, b) => SV.UNITS[ui].every(c => c === j || !(cand[c] & b));
@@ -403,6 +405,7 @@ function makeEngine(SV, rng) {
         if (!(SV.initCandidates(g.values)[i] >> d & 1)) return null;
         remember(g, [snap(g, i)]); g.excl[i] ^= 1 << d;
       } else { remember(g, [snap(g, i)]); g.notes[i] ^= 1 << d; }
+      g.noteTaps = (g.noteTaps | 0) + 1;
     } else {
       const changes = [snap(g, i)], seen = new Set([i]);
       if (g.values[i] === d) { g.values[i] = 0; untidy(g, i, changes, seen, true); }

@@ -126,3 +126,13 @@ test('pace: a gap of more than five minutes is not timed', () => {
   const c = timedCase('box'); c.g.elapsed = 10 + 301;
   assert.equal(put(c.g, c.i, c.d).pace, null);
 });
+
+test('note taps between two digits are counted on the next digit, then the count starts again', () => {
+  const g = game('easy'), free = empties(g), [a, b] = free;
+  note(g, a, 1); note(g, a, 2); note(g, b, 3);
+  put(g, a, g.solution[a]);
+  put(g, b, g.solution[b]);
+  const placed = g.log.filter(e => e.d);
+  assert.equal(placed[0].np, 3);
+  assert.equal(placed[1].np, undefined);
+});

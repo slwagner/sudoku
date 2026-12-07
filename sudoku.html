@@ -267,7 +267,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-07 14:18 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-07 14:22 UTC</p>
   </div>
 </div>
 
@@ -1144,6 +1144,8 @@ function makeEngine(SV, rng) {
     const log = g.log || (g.log = []);
     if (log.length >= 800) return;
     const e = { t: g.elapsed, i, d, ok: d === g.solution[i] ? 1 : 0, s: g.auto ? 'p' : g.notes.some(Boolean) ? 'n' : '' };
+    /* np: note taps since the last digit, so time spent writing notes can be told apart from time spent looking. */
+    if (g.noteTaps) { e.np = g.noteTaps; g.noteTaps = 0; }
     if (!g.values.some((v, k) => v && v !== g.solution[k])) {
       const cand = SV.initCandidates(g.values), bit = 1 << d;
       const only = (ui, j, b) => SV.UNITS[ui].every(c => c === j || !(cand[c] & b));
@@ -1277,6 +1279,7 @@ function makeEngine(SV, rng) {
         if (!(SV.initCandidates(g.values)[i] >> d & 1)) return null;
         remember(g, [snap(g, i)]); g.excl[i] ^= 1 << d;
       } else { remember(g, [snap(g, i)]); g.notes[i] ^= 1 << d; }
+      g.noteTaps = (g.noteTaps | 0) + 1;
     } else {
       const changes = [snap(g, i)], seen = new Set([i]);
       if (g.values[i] === d) { g.values[i] = 0; untidy(g, i, changes, seen, true); }
@@ -1464,7 +1467,7 @@ let sync = store.get(K_SYNC, null), syncing = false, syncNote = '';
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 function gameRecord(g) {
   return { id: g.id, device: sync.device, level: g.level, started: g.started, last: g.updated, done: !!g.done, seconds: g.elapsed, nudges: g.hints,
-    filled: progress(g), puzzle: g.puzzle.join(''), solution: g.solution.join(''), needs: g.meta || null, log: g.log || [] };
+    filled: progress(g), puzzle: g.puzzle.join(''), solution: g.solution.join(''), needs: g.meta || null, noteTapsSinceLastDigit: g.noteTaps | 0, log: g.log || [] };
 }
 async function putFile(path, text, sha, again) {
   const url = 'https://api.github.com/repos/' + sync.repo + '/contents/' + path;
