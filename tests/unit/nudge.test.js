@@ -51,7 +51,9 @@ test('the last stage marks the one cell, never says which digit goes there, and 
   assert.match(v.text, /dashed cell/);
   assert.match(v.text, /Work out which/);
   assert.doesNotMatch(v.text, /\d/);
-  assert.equal(v.more, '');
+  assert.equal(v.more, 'Show why');
+  E.nudgeMore(g);
+  assert.equal(E.nudgeView(g).more, '');
 });
 test('the cell a nudge points at really can be filled by the step it names', () => {
   const g = game('easy');
@@ -231,7 +233,8 @@ test('for each of the four placing steps, no stage says the digit to place', () 
   const found = realNudges();
   for (const k of KINDS) {
     const g = found[k], d = g.nudge.step.place[0].digit;
-    for (let s = 1; s <= 3; s++) {
+    const last = g.nudge.step.units.length ? 3 : 2;
+    for (let s = 1; s <= last; s++) {
       assert.doesNotMatch(E.nudgeView(g).text, new RegExp(d), k + ' stage ' + s);
       E.nudgeMore(g);
     }
@@ -241,9 +244,9 @@ test('the last stage of each placing step ends by telling the player to work out
   const found = realNudges();
   for (const k of KINDS) {
     const g = found[k];
-    for (let s = 0; s < 3; s++) E.nudgeMore(g);
+    while (g.nudge.stage < (g.nudge.step.units.length ? 3 : 2)) E.nudgeMore(g);
     const v = E.nudgeView(g);
-    assert.equal(v.more, '', k);
+    assert.equal(v.more, 'Show why', k);
     assert.equal(v.target.length, 1, k);
     assert.match(v.text, /Work out which/, k);
   }
@@ -254,5 +257,55 @@ test('the first stage of each placing step marks no cells', () => {
     const v = E.nudgeView(found[k]);
     assert.deepEqual([v.unit, v.pattern, v.target], [[], [], []], k);
     assert.doesNotMatch(v.text, /^Look for/, k);
+  }
+});
+
+/* Show why: the one stage that names the digit. */
+const toWhy = g => { const last = g.nudge.step.units.length ? 3 : 2; while (g.nudge.stage <= last) E.nudgeMore(g); return E.nudgeView(g); };
+const sawBy = (g, a, b) => E.PEERS[a].includes(b);
+test('Show why names exactly the solution digit, and the stage before it does not', () => {
+  const found = realNudges();
+  for (const k of KINDS) {
+    const g = found[k], c = g.nudge.step.place[0].cell, d = g.solution[c];
+    const last = g.nudge.step.units.length ? 3 : 2;
+    while (g.nudge.stage < last) E.nudgeMore(g);
+    assert.doesNotMatch(E.nudgeView(g).text, new RegExp(d), k);
+    const v = toWhy(g);
+    assert.match(v.text, /^It is (\d)/, k);
+    assert.equal(+v.text.match(/^It is (\d)/)[1], d, k);
+    assert.deepEqual(v.target, [c], k);
+    assert.equal(v.more, '', k);
+  }
+});
+test('Show why on a hidden single outlines digits that rule out every other empty cell of the unit', () => {
+  const found = realNudges();
+  for (const k of ['hidden single (box)', 'hidden single (line)']) {
+    const g = found[k];
+    if (g.nudge.later) continue;
+    const c = g.nudge.step.place[0].cell, d = g.solution[c], v = toWhy(g);
+    assert.ok(v.crossed.length >= 1, k);
+    assert.ok(!v.crossed.includes(c), k);
+    for (const x of v.crossed) { assert.equal(g.values[x], 0); assert.ok(v.blockers.some(b => g.values[b] === d && sawBy(g, b, x)), k + ' cell ' + x); }
+    for (const b of v.blockers) assert.equal(g.values[b], d, k);
+  }
+});
+test('Show why on a naked single outlines placed cells that hold the other eight digits', () => {
+  const g = realNudges()['naked single'], c = g.nudge.step.place[0].cell, d = g.solution[c], v = toWhy(g);
+  assert.deepEqual(v.crossed, []);
+  assert.deepEqual(v.blockers.map(b => g.values[b]).sort(), [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(x => x !== d));
+  for (const b of v.blockers) assert.ok(sawBy(g, b, c));
+});
+test('Show why on a full house outlines nothing', () => {
+  const g = realNudges()['full house'], v = toWhy(g);
+  assert.deepEqual([v.blockers, v.crossed], [[], []]);
+});
+test('every stage including Show why leaves the board alone, and Show why is logged as w', () => {
+  const found = realNudges();
+  for (const k of KINDS) {
+    const g = found[k], before = board(g);
+    toWhy(g);
+    assert.equal(board(g), before, k);
+    assert.deepEqual(g.log.map(e => e.e).slice(-1), ['w'], k);
+    assert.equal(E.nudgeMore(g), false, k);
   }
 });

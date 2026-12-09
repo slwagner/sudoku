@@ -190,9 +190,10 @@ flows.c = { name: 'menu and nudge', run: browser => {
     const texts = [await page.textContent('#nudgeText')], marked1 = await page.locator('.cell.nu, .cell.np, .cell.nt').count();
     let taps = 0;
     while (await page.isVisible('#nudgeMore') && taps < 5) { await page.click('#nudgeMore'); texts.push(await page.textContent('#nudgeText')); taps++; }
-    const board1 = await st(), targets = await page.locator('.cell.nt').count();
+    const board1 = await st(), targets = await page.locator('.cell.nt').count(), blockers = await page.locator('.cell.nb').count();
     check('Nudge me closes the menu and first says only what kind of step to look for, with nothing marked', !(await page.isVisible('#scrim')) && marked1 === 0 && /^(One digit|One cell|A row)/.test(texts[0]) && !/\d/.test(texts[0]), texts[0]);
     check('asking for more marks cells on the grid, and never writes a digit or a note', targets >= 1 && taps >= 1 && board1.values.join('') === board0.values.join('') && board1.notes.join() === board0.notes.join(), texts[texts.length - 1]);
+    check('the last tap is Show why: it names the digit, and a single that has blockers outlines them', /^It is [1-9]/.test(texts[texts.length - 1]) && (blockers >= 1 || /only digit missing/.test(texts[texts.length - 1])) && !(await page.isVisible('#nudgeMore')), texts[texts.length - 1] + ' (' + blockers + ' outlined)');
     check('with a nudge open, the grid and digit keys still fit on the screen', await page.evaluate(() => document.querySelector('#pad').getBoundingClientRect().bottom <= window.innerHeight));
     await page.click('#nudgeClose');
     check('Close puts the nudge away and takes the marks off the grid', !(await page.isVisible('#nudge')) && (await page.locator('.cell.nu, .cell.np, .cell.nt').count()) === 0);
@@ -271,6 +272,19 @@ flows.e = { name: 'phone and offline', run: browser => open(browser, {}, async T
   check('with nothing saved, the first open shows a new Medium puzzle', s.level === 'medium' && (await page.locator('.cell').count()) === 81 && (await page.locator('.key').count()) === 9 && (await page.locator('.cell.given').count()) === s.puzzle.filter(Boolean).length);
   check('nothing runs off the side of an iPhone screen', !f.wide);
   check('grid, tools and digits all fit on one iPhone screen without scrolling', f.pad && f.top);
+  check('Tips button is visible on the main screen', await page.isVisible('#tipsBtn'));
+  const vp0 = page.viewportSize();
+  for (const w of [390, 320]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await page.click('#tipsBtn');
+    const t = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth > window.innerWidth, sheetWide: document.querySelector('#tipsSheet').scrollWidth > document.querySelector('#tipsSheet').clientWidth, text: document.querySelector('#tipsSheet').textContent, open: !document.querySelector('#tipsScrim').hidden }));
+    if (w === 390) check('Tips opens a panel that contains See one digit everywhere', t.open && t.text.includes('See one digit everywhere'));
+    check('nothing runs off the side with the Tips panel open at ' + w + ' px', !t.wide && !t.sheetWide);
+    if (w === 320) { await page.keyboard.press('Escape'); check('Escape closes the Tips panel', !(await page.isVisible('#tipsScrim'))); await page.click('#tipsBtn'); }
+    await page.click('#tipsClose');
+    check('Close closes the Tips panel at ' + w + ' px', !(await page.isVisible('#tipsScrim')));
+  }
+  await page.setViewportSize(vp0);
   await page.click('#menuBtn'); await page.click('.level[data-level="hard"]'); await page.waitForFunction(() => window.__sudoku.state().level === 'hard');
   f = await fits();
   check('the same holds after starting a Hard puzzle from the menu', !f.wide && f.pad && f.top && !(await page.isVisible('#scrim')));

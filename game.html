@@ -90,7 +90,9 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .cell.nu { background: var(--nudge-bg); }
 .cell.np { background: var(--nudge-bg); box-shadow: inset 0 0 0 2px var(--nudge); }
 .cell.nt { background: var(--nudge-bg); outline: 3px dashed var(--nudge); outline-offset: -5px; }
-.cell.nt.sel, .cell.np.sel, .cell.nu.sel { background: var(--sel); }
+.cell.nb { background: var(--nudge-bg); box-shadow: inset 0 0 0 2px var(--nudge); }
+.cell.nx:not(.nt)::after { content: "\00d7"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); opacity: .45; font-size: 5cqw; font-weight: 500; pointer-events: none; }
+.cell.nt.sel, .cell.nb.sel, .cell.np.sel, .cell.nu.sel { background: var(--sel); }
 .nudge { border-left: 4px solid var(--nudge); background: var(--key); border-radius: 4px 12px 12px 4px; padding: 8px 12px 0; font-size: 14px; min-height: 112px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
 .nudge p { margin: 0; line-height: 1.4; -webkit-user-select: text; user-select: text; }
 .nudgeActions { display: flex; justify-content: flex-end; gap: 18px; }
@@ -137,6 +139,8 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .key.done small { visibility: hidden; }
 .pad.noting .key { color: var(--muted); border-style: dashed; }
 
+.tipsRow { text-align: center; }
+.tips p { margin: 0; line-height: 1.4; font-size: 15px; }
 .result { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; padding-block: 6px; }
 .result h2 { margin: 0; font-size: 28px; }
 .result p { margin: 0; color: var(--muted); }
@@ -218,10 +222,29 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
   </div>
   <div class="pad" id="pad" role="group" aria-label="Digits"></div>
 
+  <div class="tipsRow"><button class="plain small" id="tipsBtn" type="button" aria-haspopup="dialog">Tips</button></div>
+
   <div class="result" id="result" hidden>
     <h2>Solved</h2>
     <p id="resultLine"></p>
     <button class="primary" id="againBtn" type="button">New puzzle</button>
+  </div>
+</div>
+
+<div class="scrim" id="tipsScrim" hidden>
+  <div class="sheet tips" id="tipsSheet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="tipsTitle">
+    <div class="sheetHead"><h2 id="tipsTitle">Tips</h2><button class="plain" id="tipsClose" type="button">Close</button></div>
+    <h2>Things the game can do</h2>
+    <p><b>See one digit everywhere.</b> With no cell selected, tap a digit on the keypad. Every copy of it and every note of it lights up. A box with exactly one lit note is a place for that digit, if your notes there are complete.</p>
+    <p><b>Possible.</b> The checkbox at the top fills every empty cell with the digits still possible. Untick it and your own notes are back as you left them. With Notes on, tapping a digit crosses it out of that cell.</p>
+    <p><b>Notes on a filled cell.</b> With Notes on, tapping a digit on a cell you filled takes your digit out and leaves that note.</p>
+    <p><b>Nudge.</b> In the menu. The first tap only says what kind of step to look for. Show where shades the area, the next tap marks the cell, and Show why gives the digit and what rules out the rest.</p>
+    <p><b>A wrong digit.</b> Erase it or change it and the notes it removed come back. Mark wrong digits in red is in the menu.</p>
+    <p><b>Going back to a game.</b> Starting a new puzzle keeps the old one. Open the menu and look under Your games.</p>
+    <h2>Finding the next digit</h2>
+    <p><b>One place in a box.</b> Pick a box and a digit it is missing. Look along the three rows and three columns that cross the box for that digit. Each one you find rules out the empty cells on that line. If one cell is left, the digit goes there. The emptiest boxes are where these hide.</p>
+    <p><b>Follow the digit.</b> After you place a digit, check the same digit in the boxes beside it and above and below it before looking anywhere else.</p>
+    <p><b>Rows and columns.</b> When the boxes run dry, take the row or column with the fewest empty cells and ask which digits it is missing.</p>
   </div>
 </div>
 
@@ -520,6 +543,7 @@ function render() {
   const peers = sel >= 0 ? new Set(PEERS[sel]) : null;
   const counts = new Array(10).fill(0), cand = S.auto ? SV.initCandidates(S.values) : null;
   const nv = E.nudgeView(S), nUnit = new Set(nv ? nv.unit : []), nPat = new Set(nv ? nv.pattern : []), nTar = new Set(nv ? nv.target : []);
+  const nBlk = new Set(nv ? nv.blockers : []), nCross = new Set(nv ? nv.crossed : []);
   for (let i = 0; i < 81; i++) {
     const v = S.values[i], given = S.puzzle[i] > 0, el = cellEls[i];
     counts[v]++;
@@ -527,8 +551,9 @@ function render() {
     if (given) cls += ' given'; else if (S.hinted.includes(i)) cls += ' hinted';
     if (i === sel) cls += ' sel'; else if (v && v === hi) cls += ' same'; else if (peers && peers.has(i)) cls += ' peer';
     if (v && (PEERS[i].some(p => S.values[p] === v) || (settings.check && !given && v !== S.solution[i]))) cls += ' bad';
-    if (nTar.has(i)) cls += ' nt'; else if (nPat.has(i)) cls += ' np'; else if (nUnit.has(i)) cls += ' nu';
+    if (nTar.has(i)) cls += ' nt'; else if (nBlk.has(i)) cls += ' nb'; else if (nPat.has(i)) cls += ' np'; else if (nUnit.has(i)) cls += ' nu';
     const small = E.smallDigits(S, i, cand);
+    if (nCross.has(i) && !v && !small) cls += ' nx';
     const key = cls + '|' + v + '|' + small + '|' + hi;
     if (el._key === key) continue;
     el._key = key; el.className = cls;
@@ -556,7 +581,7 @@ function render() {
   boardEl.classList.toggle('paused', paused);
   $('pauseCover').hidden = !paused;
   $('timerHint').textContent = S.done ? 'Done' : paused ? 'Paused' : 'Pause';
-  $('tools').hidden = S.done; padEl.hidden = S.done; $('result').hidden = !S.done;
+  $('tools').hidden = S.done; padEl.hidden = S.done; $('tipsBtn').hidden = S.done; $('result').hidden = !S.done;
   $('nudge').hidden = !nv; $('top').hidden = !!nv;
   if (nv) { $('nudgeText').textContent = nv.text; $('nudgeMore').hidden = !nv.more; $('nudgeMore').textContent = nv.more || ''; }
   if (S.done) {
@@ -616,6 +641,8 @@ function confirmTap(b, ask, needed) {
 }
 function openSheet() { armed = null; drawSheet(); drawSync(); $('scrim').hidden = false; $('sheet').scrollTop = 0; $('sheet').focus(); syncNow(); }
 function closeSheet() { $('scrim').hidden = true; }
+function openTips() { $('tipsScrim').hidden = false; $('tipsSheet').scrollTop = 0; $('tipsSheet').focus(); }
+function closeTips() { $('tipsScrim').hidden = true; }
 
 /* ---------- wiring ---------- */
 function start() {
@@ -650,6 +677,9 @@ function start() {
   $('menuBtn').addEventListener('click', openSheet);
   $('againBtn').addEventListener('click', openSheet);
   $('closeBtn').addEventListener('click', closeSheet);
+  $('tipsBtn').addEventListener('click', openTips);
+  $('tipsClose').addEventListener('click', closeTips);
+  $('tipsScrim').addEventListener('click', e => { if (e.target === $('tipsScrim')) closeTips(); });
   $('scrim').addEventListener('click', e => { if (e.target === $('scrim')) closeSheet(); });
   $('clearBtn').addEventListener('click', e => { if (!hasEntries()) return; if (!confirmTap(e.currentTarget, 'Tap again to clear every digit and note', true)) return; clearPuzzle(); closeSheet(); });
   $('autoToggle').addEventListener('change', e => { S.auto = e.target.checked; save(); render(); });
@@ -679,6 +709,7 @@ function start() {
     if (kept) ready(kept); else setTimeout(() => generateAsync(b.dataset.level, ready), 30);
   });
   document.addEventListener('keydown', e => {
+    if (!$('tipsScrim').hidden) { if (e.key === 'Escape') closeTips(); return; }
     if (!$('scrim').hidden) { if (e.key === 'Escape') closeSheet(); return; }
     if (e.metaKey || e.ctrlKey) { const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } else if (k === 'y') { e.preventDefault(); redo(); } return; }
     if (e.key >= '1' && e.key <= '9') enter(+e.key);
@@ -716,7 +747,7 @@ function start() {
   });
   $('syncOff').addEventListener('click', () => { sync = null; store.del(K_SYNC); syncNote = ''; drawSync(); });
   setInterval(() => {
-    if (S.done || paused || !$('scrim').hidden || document.visibilityState !== 'visible') return;
+    if (S.done || paused || !$('scrim').hidden || !$('tipsScrim').hidden || document.visibilityState !== 'visible') return;
     S.elapsed++; drawClock();
     if (S.elapsed % 5 === 0) save();
   }, 1000);

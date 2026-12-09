@@ -348,9 +348,32 @@ function makeEngine(SV, rng) {
     g.hints++; g.sel = -1; g.focus = 0; logEvent(g, 'h');
     return true;
   }
+  /* The "Show why" stage of a step that places a digit: names the digit and shows what rules out the other cells. */
+  function why_(g, st, n, out) {
+    const c = st.place[0].cell, d = st.place[0].digit, V = g.values;
+    out.target = [c];
+    /* One placed copy of digit e that sees cell x: row first, then column, then box. */
+    const seeing = (x, e) => {
+      const r = x / 9 | 0, k = x % 9, b = boxOf(x), at = f => { for (let j = 0; j < 81; j++) if (V[j] === e && j !== x && f(j)) return j; return -1; };
+      let j = at(q => (q / 9 | 0) === r); if (j < 0) j = at(q => q % 9 === k); if (j < 0) j = at(q => boxOf(q) === b);
+      return j;
+    };
+    const add = j => { if (j >= 0 && !out.blockers.includes(j)) out.blockers.push(j); };
+    if (st.tech === 'full house') out.text = 'It is ' + d + ', the only digit missing from the shaded row, column or box.';
+    else if (st.tech === 'naked single') {
+      let missing = false;
+      for (let e = 1; e <= 9; e++) if (e !== d) { const j = seeing(c, e); if (j < 0) missing = true; add(j); }
+      out.text = 'It is ' + d + '. The outlined digits are ' + (missing ? 'already in its row, column or box, together with what was ruled out earlier.' : 'the other eight, already in its row, column or box.');
+    } else {
+      let missing = false;
+      for (const j of SV.UNITS[st.units[0]]) if (j !== c && !V[j]) { out.crossed.push(j); const b = seeing(j, d); if (b < 0) missing = true; add(b); }
+      const where = st.units[0] < 18 ? 'row or column' : 'box';
+      out.text = 'It is ' + d + '. The outlined ' + d + 's rule out ' + (missing || n.later ? 'the other empty cells, together with what was ruled out earlier.' : 'every other empty cell in the ' + where + '.');
+    }
+  }
   /* What a nudge shows at its current stage: { text, more, unit, pattern, target } */
   function nudgeView(g) {
-    const n = g.nudge, out = { text: '', more: '', unit: [], pattern: [], target: [] };
+    const n = g.nudge, out = { text: '', more: '', unit: [], pattern: [], target: [], blockers: [], crossed: [] };
     if (!n) return null;
     if (n.none) { out.text = 'No next step found with the techniques this game knows.'; return out; }
     if (n.wrong) {
@@ -364,8 +387,10 @@ function makeEngine(SV, rng) {
     else out.text = 'Look for ' + tx[0] + '. ' + tx[1];
     if (st.place && n.stage === 2 && st.units.length) out.text = tx[2] + (n.later ? ' ' + LATER : '');
     if (n.stage >= 2 && st.units.length) for (const u of st.units) for (const c of SV.UNITS[u]) out.unit.push(c);
+    const why = st.place && n.stage > last;
+    if (why) { why_(g, st, n, out); return out; }
     if (n.stage >= last) {
-      if (st.place) { out.target = st.place.map(p => p.cell); out.text = tx[3] + (n.later ? ' The digit only becomes the last option once what was ruled out earlier is applied.' : ''); }
+      if (st.place) { out.target = st.place.map(p => p.cell); out.text = tx[3] + (n.later ? ' The digit only becomes the last option once what was ruled out earlier is applied.' : ''); out.more = 'Show why'; }
       else {
         out.pattern = st.cells; out.target = st.eliminate.map(e => e.cell);
         const ds = [...new Set(st.eliminate.map(e => e.digit))].sort();
@@ -381,7 +406,9 @@ function makeEngine(SV, rng) {
   function nudgeMore(g) {
     const n = g.nudge;
     if (!n) return false;
-    n.stage++; logEvent(g, 'm');
+    if (n.step && n.step.place && n.stage > (n.step.units.length ? 3 : 2)) return false;
+    const why = n.step && n.step.place && n.stage >= (n.step.units.length ? 3 : 2);
+    n.stage++; logEvent(g, why ? 'w' : 'm');
     if (n.step && !n.step.place && n.stage >= (n.step.units.length ? 3 : 2)) for (const e of n.step.eliminate) g.known.push(e.cell * 10 + e.digit);
     return true;
   }
