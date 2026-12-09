@@ -283,7 +283,7 @@ button:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
       </div>
       <p class="quiet" id="syncNote"></p>
     </div>
-    <p class="quiet" id="ver">Version 2026-12-07 14:22 UTC</p>
+    <p class="quiet" id="ver">Version 2026-12-09 12:14 UTC</p>
   </div>
 </div>
 
@@ -1184,10 +1184,11 @@ function makeEngine(SV, rng) {
 
   /* ---------- nudges: point at the next step, never write a digit ---------- */
   const TECH_TEXT = {
-    'full house': ['a last empty cell', 'A row, column or box has only one empty cell left.'],
-    'hidden single (box)': ['one place in a box', 'In one box, a digit has only one cell it can go in.'],
-    'hidden single (line)': ['one place in a line', 'In one row or column, a digit has only one cell it can go in.'],
-    'naked single': ['one possible digit', 'One cell can only hold a single digit. Every other digit is already in its row, column or box.'],
+    /* The four steps that place a digit: [name, first stage, unit shown, last stage]. A step with no unit has no middle stage. */
+    'full house': ['a last empty cell', 'A row, column or box has only one empty cell left.', 'It is in the shaded row, column or box. Only one cell is empty there.', 'The dashed cell is the last empty one in the shaded row, column or box. Work out which digit is missing.'],
+    'hidden single (box)': ['one place in a box', 'One digit has only one cell it can go in, in one of the boxes.', 'It is in the shaded box. One digit has only one cell left there.', 'One digit can only go in the dashed cell. Every other empty cell in this box already has that digit in its row or column. Work out which digit.'],
+    'hidden single (line)': ['one place in a line', 'One digit has only one cell it can go in, in one row or column.', 'It is in the shaded row or column. One digit has only one cell left there.', 'One digit can only go in the dashed cell. Every other empty cell on this line already has that digit in its box or crossing line. Work out which digit.'],
+    'naked single': ['one possible digit', 'One cell can only hold a single digit.', '', 'Only one digit fits the dashed cell. The other eight are already in its row, column or box. Work out which is missing.'],
     'locked candidates pointing': ['pointing', 'Inside one box, a digit can only sit in one row or column. So it cannot be anywhere else in that line.'],
     'locked candidates claiming': ['claiming', 'In one row or column, a digit can only sit inside one box. So it cannot be anywhere else in that box.'],
     'naked pair': ['a pair', 'Two cells in one row, column or box can only hold the same two digits. Those digits cannot go anywhere else there.'],
@@ -1248,10 +1249,13 @@ function makeEngine(SV, rng) {
       return out;
     }
     const st = n.step, tx = TECH_TEXT[st.tech], last = st.units.length ? 3 : 2;
-    out.text = 'Look for ' + tx[0] + '. ' + (n.later ? 'It only shows once you apply what was ruled out earlier.' : tx[1]);
+    const LATER = 'This only shows once you apply what was ruled out earlier.';
+    if (st.place) out.text = tx[1] + (n.later ? ' ' + LATER : '');
+    else out.text = 'Look for ' + tx[0] + '. ' + tx[1];
+    if (st.place && n.stage === 2 && st.units.length) out.text = tx[2] + (n.later ? ' ' + LATER : '');
     if (n.stage >= 2 && st.units.length) for (const u of st.units) for (const c of SV.UNITS[u]) out.unit.push(c);
     if (n.stage >= last) {
-      if (st.place) { out.target = st.place.map(p => p.cell); out.text = 'Look for ' + tx[0] + '. It is the dashed cell.'; }
+      if (st.place) { out.target = st.place.map(p => p.cell); out.text = tx[3] + (n.later ? ' The digit only becomes the last option once what was ruled out earlier is applied.' : ''); }
       else {
         out.pattern = st.cells; out.target = st.eliminate.map(e => e.cell);
         const ds = [...new Set(st.eliminate.map(e => e.digit))].sort();
