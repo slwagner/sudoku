@@ -191,7 +191,7 @@ flows.c = { name: 'menu and nudge', run: browser => {
     let taps = 0;
     while (await page.isVisible('#nudgeMore') && taps < 5) { await page.click('#nudgeMore'); texts.push(await page.textContent('#nudgeText')); taps++; }
     const board1 = await st(), targets = await page.locator('.cell.nt').count();
-    check('Nudge me closes the menu and first says only what kind of step to look for, with nothing marked', !(await page.isVisible('#scrim')) && marked1 === 0 && /^Look for /.test(texts[0]) && !/\d/.test(texts[0]), texts[0]);
+    check('Nudge me closes the menu and first says only what kind of step to look for, with nothing marked', !(await page.isVisible('#scrim')) && marked1 === 0 && /^(One digit|One cell|A row)/.test(texts[0]) && !/\d/.test(texts[0]), texts[0]);
     check('asking for more marks cells on the grid, and never writes a digit or a note', targets >= 1 && taps >= 1 && board1.values.join('') === board0.values.join('') && board1.notes.join() === board0.notes.join(), texts[texts.length - 1]);
     check('with a nudge open, the grid and digit keys still fit on the screen', await page.evaluate(() => document.querySelector('#pad').getBoundingClientRect().bottom <= window.innerHeight));
     await page.click('#nudgeClose');

@@ -18,7 +18,7 @@ test('the first stage of a nudge names only the kind of step: no digit, no cell 
   const g = game('easy');
   assert.equal(E.nudge(g), true);
   const v = E.nudgeView(g);
-  assert.match(v.text, /^Look for /);
+  assert.match(v.text, /^One digit has only one cell it can go in, in one of the boxes\./);
   assert.doesNotMatch(v.text, /\d/);
   assert.deepEqual([v.unit, v.pattern, v.target], [[], [], []]);
   assert.equal(v.more, 'Show where');
@@ -49,6 +49,7 @@ test('the last stage marks the one cell, never says which digit goes there, and 
   assert.equal(g.values[c], 0);
   assert.ok(v.unit.includes(c));
   assert.match(v.text, /dashed cell/);
+  assert.match(v.text, /Work out which/);
   assert.doesNotMatch(v.text, /\d/);
   assert.equal(v.more, '');
 });
@@ -150,7 +151,9 @@ test('a ruling-out that was only named, not shown, is offered again', () => {
 test('a single that only appears after earlier rulings-out says so', () => {
   const g = game('easy');
   E.nudge(g); g.nudge.later = true;
-  assert.match(E.nudgeView(g).text, /^Look for .*It only shows once you apply what was ruled out earlier\.$/);
+  assert.equal(E.nudgeView(g).text, 'One digit has only one cell it can go in, in one of the boxes. This only shows once you apply what was ruled out earlier.');
+  E.nudgeMore(g); E.nudgeMore(g);
+  assert.match(E.nudgeView(g).text, /The digit only becomes the last option once what was ruled out earlier is applied\.$/);
 });
 test('when the solver finds no step, the nudge says so', () => {
   const g = game('easy'); g.nudge = { none: true, stage: 1 };
@@ -203,4 +206,53 @@ test('a guessed note does not change which step the nudge points at', () => {
   note(b, c, b.solution[c]); b.sel = -1;
   E.nudge(a); E.nudge(b);
   assert.deepEqual(b.nudge.step, a.nudge.step);
+});
+
+/* One real nudge for each of the four steps that place a digit, found by playing the fixed puzzles forward by their singles. */
+function realNudges() {
+  const found = {};
+  for (const level of ['easy', 'medium', 'hard', 'harder', 'hardest', 'extreme']) {
+    const g = game(level);
+    for (let n = 0; n < 81; n++) {
+      const st = SV.nextStep(g.values, E.candidatesNow(g));
+      if (!st) break;
+      if (st.place && !found[st.tech]) { const h = game(level); h.values = g.values.slice(); h.notes = g.notes.slice(); h.known = g.known.slice(); E.nudge(h); found[st.tech] = h; }
+      if (st.place) for (const p of st.place) put(g, p.cell, p.digit);
+      else { g.sel = -1; E.nudge(g); E.nudgeMore(g); E.nudgeMore(g); E.nudgeMore(g); g.nudge = null; }
+    }
+  }
+  return found;
+}
+const KINDS = ['full house', 'hidden single (box)', 'hidden single (line)', 'naked single'];
+test('real positions exist for all four steps that place a digit', () => {
+  assert.deepEqual(Object.keys(realNudges()).filter(k => KINDS.includes(k)).sort(), [...KINDS].sort());
+});
+test('for each of the four placing steps, no stage says the digit to place', () => {
+  const found = realNudges();
+  for (const k of KINDS) {
+    const g = found[k], d = g.nudge.step.place[0].digit;
+    for (let s = 1; s <= 3; s++) {
+      assert.doesNotMatch(E.nudgeView(g).text, new RegExp(d), k + ' stage ' + s);
+      E.nudgeMore(g);
+    }
+  }
+});
+test('the last stage of each placing step ends by telling the player to work out the digit', () => {
+  const found = realNudges();
+  for (const k of KINDS) {
+    const g = found[k];
+    for (let s = 0; s < 3; s++) E.nudgeMore(g);
+    const v = E.nudgeView(g);
+    assert.equal(v.more, '', k);
+    assert.equal(v.target.length, 1, k);
+    assert.match(v.text, /Work out which/, k);
+  }
+});
+test('the first stage of each placing step marks no cells', () => {
+  const found = realNudges();
+  for (const k of KINDS) {
+    const v = E.nudgeView(found[k]);
+    assert.deepEqual([v.unit, v.pattern, v.target], [[], [], []], k);
+    assert.doesNotMatch(v.text, /^Look for/, k);
+  }
 });
